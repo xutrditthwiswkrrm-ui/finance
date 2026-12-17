@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<!-- เว็บไซต์รายงานผลเบิกจ่าย โครงการชลประทานอุตรดิตถ์ (ดีไซน์โมเดิร์นละมุนตา) -->
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>โครงการชลประทานอุตรดิตถ์ | ระบบรายงานผลเบิกจ่ายงบประมาณ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<!-- Firebase (Realtime Database) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Prompt', 'sans-serif'],
+      },
+      colors: {
+        rid: {
+          deep: '#072a24',
+          emerald: '#0f5c4b',
+          teal: '#167964',
+          mint: '#e8f4ef',
+          mist: '#f4f8f6',
+          sand: '#fbf9f4',
+          gold: '#d4962a',
+          goldSoft: '#fef7e6',
+        }
+      },
+      boxShadow: {
+        'soft': '0 10px 30px -5px rgba(7, 42, 36, 0.05), 0 4px 12px -2px rgba(7, 42, 36, 0.03)',
+        'soft-lg': '0 20px 45px -10px rgba(7, 42, 36, 0.09), 0 8px 20px -4px rgba(7, 42, 36, 0.04)',
+        'glow': '0 8px 24px -4px rgba(15, 92, 75, 0.24)',
+      }
+    }
+  }
+}
+</script>
+
+<style>
+/* พื้นหลังส่วนหัว: ไล่เฉดเขียวธรรมชาติ เพิ่มมิติด้วยแสงนุ่ม */
+.hero-green-gradient {
+  background:
+    radial-gradient(ellipse at 82% 18%, rgba(134, 239, 172, 0.24) 0%, transparent 34%),
+    radial-gradient(ellipse at 12% 100%, rgba(16, 185, 129, 0.20) 0%, transparent 42%),
+    linear-gradient(112deg, #063b30 0%, #087653 42%, #15966b 72%, #287b55 100%);
+  background-color: #087653;
+}
+/* พื้นหลังหลักโทน Soft Mist & Warm Sand ละมุนตา พร้อมลวดลายคลื่นน้ำบางเบา */
+body {
+  background-color: #f4f8f6;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.07) 0px, transparent 52%),
+    radial-gradient(at 100% 10%, rgba(212, 150, 42, 0.06) 0px, transparent 48%),
+    radial-gradient(at 50% 100%, rgba(15, 92, 75, 0.05) 0px, transparent 55%);
+  background-attachment: fixed;
+  color: #182925;
+  font-family: 'Prompt', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* แถบเลื่อนที่ดูนุ่มนวล */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #e9f1ed; border-radius: 999px; }
+::-webkit-scrollbar-thumb { background: #b7cdc4; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #8fb0a3; }
+
+/* ตัวเลขเรียงแนวตรงสวยงาม */
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* การ์ดกระจกฝ้าละมุน */
+.glass-card {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(212, 228, 221, 0.85);
+}
+
+/* ตารางข้อมูล */
+.table-wrap {
+  overflow: auto;
+  max-height: 68vh;
+  border-radius: 16px;
+  border: 1px solid #dce8e2;
+  background: #ffffff;
+}
+.data-table {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.75px;
+}
+.data-table th {
+  background: linear-gradient(180deg, #ebf5f0 0%, #e1efe8 100%);
+  color: #0b3d33;
+  font-weight: 600;
+  padding: 13px 14px;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 1.5px solid #c5ddd1;
+  text-align: left;
+}
+.data-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #eff5f2;
+  vertical-align: middle;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  transition: background-color 0.15s ease;
+}
+.data-table tbody tr:nth-child(even) td {
+  background-color: #fafdfc;
+}
+.data-table tbody tr:hover td {
+  background-color: #eef8f3;
+}
+
+/* คอลัมน์หมายเลขแถวติดหนึบในตาราง Excel */
+#sheetTable th:first-child,
+#sheetTable td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  border-right: 1px solid #e2ede8;
+}
+#sheetTable th:first-child { z-index: 12; }
+#sheetTable tbody tr:nth-child(odd) td:first-child { background-color: #f6faf8; }
+#sheetTable tbody tr:nth-child(even) td:first-child { background-color: #f1f7f4; }
+
+/* แถวหมวดหลัก / หมวดย่อย / รวม */
+tr.cat-row td {
+  background-color: #eef7f3 !important;
+  font-weight: 600;
+  color: #09352c;
+  border-top: 1px solid #cde2d7;
+  border-bottom: 1px solid #d7e9e0;
+}
+tr.sub-row td:nth-child(2) {
+  padding-left: 34px;
+  color: #465b55;
+  position: relative;
+}
+tr.sub-row td:nth-child(2)::before {
+  content: "└";
+  position: absolute;
+  left: 16px;
+  color: #8aa69c;
+}
+tr.total-row td, tr.total-row th,
+tfoot tr td, tfoot tr th {
+  background: linear-gradient(180deg, #d7efe4 0%, #c8e7d9 100%) !important;
+  color: #06251f !important;
+  font-weight: 700 !important;
+  border-top: 2px solid #7fb49d !important;
+  border-bottom: 2px solid #7fb49d !important;
+  padding: 13px 14px !important;
+}
+tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 9;
+}
+
+/* ช่องแก้ไขในโหมดเจ้าหน้าที่ */
+.editing td { padding: 5px; }
+.cell-edit {
+  width: 100%;
+  min-width: 105px;
+  background: #fffdf2;
+  border: 1px solid #d4c58a;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13.5px;
+  color: #182925;
+  transition: all 0.15s ease;
+}
+.cell-edit:focus {
+  outline: none;
+  border-color: #0f5c4b;
+  box-shadow: 0 0 0 3px rgba(15, 92, 75, 0.14);
+  background: #ffffff;
+}
+
+/* อนิเมชันนุ่มนวล */
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+  nav, .no-print, #editToolbar, .sheet-pills { display: none !important; }
+  .glass-card { box-shadow: none !important; backdrop-filter: none !important; background: #ffffff !important; }
+  .table-wrap { max-height: none !important; overflow: visible !important; }
+  .data-table { min-width: 100% !important; font-size: 11px !important; }
+}
+
+/* ===== ปรับการแสดงผล: เน้นข้อมูลครบ ไม่บีบคอลัมน์ ===== */
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  max-height: min(72vh, 900px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.data-table {
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
+  font-size: 13.5px;
+}
+.data-table th,
+.data-table td {
+  min-width: 112px;
+  max-width: 360px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.data-table th:first-child,
+.data-table td:first-child {
+  min-width: 52px;
+  width: 52px;
+  white-space: nowrap;
+}
+.data-table td.text-right {
+  min-width: 135px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+}
+.data-table th {
+  white-space: normal;
+  line-height: 1.45;
+}
+.cell-edit {
+  min-width: 120px;
+  white-space: nowrap;
+}
+#sheetPills {
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 640px) {
+  main {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  .table-wrap {
+    max-height: 70vh;
+    border-radius: 12px;
+  }
+  .data-table {
+    font-size: 12.5px;
+  }
+  .data-table th,
+  .data-table td {
+    min-width: 105px;
+    max-width: 280px;
+    padding: 10px 11px;
+  }
+  .data-table td.text-right {
+    min-width: 125px;
+  }
+  #sheetPills button {
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+}
+
+/* ===== ส่วนหัวแบบแถบเดียวกะทัดรัด ขอบล่างลอนโค้ง (โทนสีเดิม) ===== */
+.hero-header { position: relative; isolation: isolate; padding-bottom: 12px; }
+/* ลายไอคอนเอกสาร/ซอง/เหรียญ จางๆ ทางขวา */
+.hero-header::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='210' height='150' viewBox='0 0 210 150' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate%2810 10%29'%3E%3Ccircle cx='22' cy='22' r='20'/%3E%3Ccircle cx='22' cy='22' r='14' stroke-dasharray='3 3'/%3E%3Ctext x='22' y='30' text-anchor='middle' font-size='22' font-weight='700' font-family='Arial%2Csans-serif' fill='white' stroke='none'%3E%E0%B8%BF%3C/text%3E%3C/g%3E%3Cg transform='translate%2888 14%29'%3E%3Crect width='68' height='38' rx='6'/%3E%3Ccircle cx='34' cy='19' r='9'/%3E%3Ccircle cx='11' cy='19' r='2.5'/%3E%3Ccircle cx='57' cy='19' r='2.5'/%3E%3C/g%3E%3Cg transform='translate%2814 74%29'%3E%3Cpath d='M2 2v50h56'/%3E%3Cpath d='M12 52V36M24 52V26M36 52V30M48 52V14'/%3E%3Cpath d='M8 28l14-12 12 6 20-18M44 4h10v10'/%3E%3C/g%3E%3Cg transform='translate%28100 78%29'%3E%3Crect width='38' height='52' rx='6'/%3E%3Crect x='6' y='6' width='26' height='11' rx='2'/%3E%3Cpath d='M9 26h2M19 26h2M29 26h2M9 36h2M19 36h2M29 36h2M9 46h2M19 46h2M29 46h2'/%3E%3C/g%3E%3Cg transform='translate%28160 84%29'%3E%3Cellipse cx='20' cy='12' rx='18' ry='7'/%3E%3Cpath d='M2 12v10c0 4 8 7 18 7s18-3 18-7V12M2 22v10c0 4 8 7 18 7s18-3 18-7V22'/%3E%3C/g%3E%3Cg transform='translate%28162 10%29'%3E%3Cpath d='M4 0h22l10 10v34a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z'/%3E%3Cpath d='M26 0v10h10'/%3E%3Ctext x='18' y='36' text-anchor='middle' font-size='16' font-weight='700' font-family='Arial%2Csans-serif' fill='white' stroke='none'%3E%E0%B8%BF%3C/text%3E%3C/g%3E%3C/svg%3E");
+  background-size: 210px 150px; background-position: right center;
+  opacity: .17;
+  -webkit-mask-image: linear-gradient(90deg, transparent 25%, #000 75%);
+          mask-image: linear-gradient(90deg, transparent 25%, #000 75%);
+}
+/* ขอบล่างเป็นลอนโค้งครึ่งวงกลม */
+.hero-header::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 12px; z-index: 2; pointer-events: none;
+  background: radial-gradient(circle at 50% 100%, #f6faf8 0, #f6faf8 8.5px, transparent 9px) 0 0 / 20px 12px repeat-x;
+}
+/* กล่องไอคอน/โลโก้ซ้าย: กระจกฝ้ามุมโค้ง */
+.hero-logo {
+  width: 60px; height: 60px; border-radius: 18px; padding: 7px;
+  background: rgba(255,255,255,0.92);
+  border: 1px solid rgba(255,255,255,0.6);
+  box-shadow: 0 10px 24px -8px rgba(0,0,0,0.35), 0 0 0 4px rgba(255,255,255,0.12), inset 0 1px 0 #fff;
+}
+/* ป้ายเล็กข้างบรรทัดรอง */
+.hero-tag {
+  background: rgba(7,42,36,0.55); border: 1px solid rgba(253,230,138,0.35);
+  color: #fde68a; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 8px;
+}
+.hero-title { text-shadow: 0 2px 12px rgba(0,0,0,0.25); letter-spacing: -0.01em; }
+/* ปุ่ม/ป้ายทรงแคปซูลด้านขวา */
+.hero-pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 14px;
+  font-size: 13px; color: #ecfdf5; white-space: nowrap;
+  background: linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.09));
+  border: 1px solid rgba(255,255,255,0.26);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 18px -10px rgba(0,0,0,0.4);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: transform .2s ease, border-color .2s ease;
+}
+.hero-pill:hover { transform: translateY(-2px); border-color: rgba(252,211,77,0.6); }
+.hero-pill strong { color: #fcd34d; font-weight: 600; }
+@media (max-width: 640px) {
+  .hero-logo { width: 52px; height: 52px; border-radius: 15px; padding: 6px; }
+  .hero-pill { padding: 6px 11px; font-size: 12px; border-radius: 12px; }
+  .hero-header::before { background-size: 150px 107px; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-pill { transition: none; } }
+</style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-rid-emerald selection:text-white">
+
+<!-- ================= HEADER / HERO BANNER ================= -->
+<header class="hero-green-gradient hero-header relative overflow-hidden text-white shadow-soft-lg">
+  <div class="pointer-events-none absolute -top-24 -left-20 w-96 h-96 rounded-full bg-emerald-400/15 blur-3xl"></div>
+  <div class="pointer-events-none absolute -bottom-28 right-10 w-[28rem] h-[28rem] rounded-full bg-amber-400/15 blur-3xl"></div>
+
+  <div class="relative z-10 max-w-[1440px] mx-auto px-5 sm:px-8 pt-5 pb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 lg:gap-6">
+    <!-- ซ้าย: โลโก้ + ชื่อระบบ -->
+    <div class="flex items-center gap-4 min-w-0">
+      <div class="hero-logo flex items-center justify-center shrink-0">
+        <img
+          src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Emblem_of_the_Royal_Irrigation_Department.svg/960px-Emblem_of_the_Royal_Irrigation_Department.svg.png?utm_source=th.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+          alt="โลโก้กรมชลประทาน โครงการชลประทานอุตรดิตถ์"
+          class="w-full h-full object-contain"
+          onerror="this.src='https://placehold.co/120x120/0f5c4b/ffffff?text=RID'">
+      </div>
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-emerald-100/90 text-[13px] sm:text-sm">
+          <span>โครงการชลประทานอุตรดิตถ์</span>
+          <span class="text-emerald-200/60">·</span>
+          <span class="hero-tag">กรมชลประทาน</span>
+        </div>
+        <h1 class="hero-title text-xl sm:text-[1.75rem] lg:text-3xl font-bold leading-tight text-white mt-0.5">
+          ระบบรายงานผลการเบิกจ่ายงบประมาณ
+        </h1>
+      </div>
+    </div>
+
+    <!-- ขวา: ป้ายข้อมูลทรงแคปซูล -->
+    <div class="flex flex-wrap items-center gap-2.5 lg:justify-end">
+      <div class="hero-pill">
+        <i data-lucide="banknote" class="w-4 h-4 text-amber-300"></i>
+        <span>หน่วยเบิกจ่าย</span><strong class="tabular-nums">0700300043</strong>
+      </div>
+      <div class="hero-pill">
+        <i data-lucide="coins" class="w-4 h-4 text-emerald-300"></i>
+        <span>ศูนย์ต้นทุน</span><strong class="tabular-nums">00043</strong>
+      </div>
+      <div class="hero-pill">
+        <i data-lucide="map-pin" class="w-4 h-4 text-rose-300"></i>
+        <span>พื้นที่</span><strong>P5300 อุตรดิตถ์</strong>
+      </div>
+      <div id="reportDate" class="hero-pill font-medium">
+        <span class="relative flex h-2.5 w-2.5">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+        </span>
+        <span>ข้อมูลจากรายงาน ณ 20 พฤศจิกายน 2569</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ================= NAVIGATION BAR ================= -->
+<nav class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-emerald-900/10 shadow-xs">
+  <div class="max-w-[1440px] mx-auto px-5 sm:px-8 py-3 flex items-center justify-between gap-3 overflow-x-auto">
+    <!-- แท็บสลับหน้าแบบ Floating Pill -->
+    <div class="inline-flex items-center p-1 rounded-2xl bg-rid-mint/90 border border-emerald-900/10 gap-1 shrink-0">
+      <button
+        type="button"
+        data-view="overview"
+        class="active inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 bg-rid-emerald text-white shadow-glow cursor-pointer">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span>ภาพรวมงบประมาณ</span>
+      </button>
+      <button
+        type="button"
+        data-view="workbook"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:text-rid-emerald hover:bg-white/70 transition-all duration-200 cursor-pointer">
+        <i data-lucide="table-2" class="w-4 h-4"></i>
+        <span>ข้อมูลทุกแผ่นงาน (Excel)</span>
+      </button>
+    </div>
+
+    <!-- ส่วนจัดการสิทธิ์เจ้าหน้าที่ -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <span id="who" class="text-xs sm:text-sm font-medium text-rid-emerald bg-rid-mint px-3 py-1.5 rounded-xl border border-emerald-800/15 hidden"></span>
+      <button
+        id="loginBtn"
+        type="button"
+        onclick="openLogin()"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-rid-mint text-rid-emerald border border-emerald-800/20 text-xs sm:text-sm font-medium shadow-xs transition-all cursor-pointer">
+        <i data-lucide="shield-check" class="w-4 h-4 text-rid-gold"></i>
+        <span>เข้าสู่ระบบเจ้าหน้าที่</span>
+      </button>
+      <button
+        id="logoutBtn"
+        type="button"
+        onclick="logout()"
+        class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-medium transition-all cursor-pointer">
+        <i data-lucide="log-out" class="w-4 h-4"></i>
+        <span>ออกจากระบบ</span>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- ================= MAIN CONTENT ================= -->
+<main class="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-7 sm:py-9">
+
+  <!-- SECTION 1: ภาพรวมงบประมาณ -->
+  <section id="overview" class="space-y-6">
+    <!-- หัวข้อส่วนภาพรวม -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-rid-emerald bg-rid-mint px-3 py-1 rounded-full mb-2">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-rid-gold"></i>
+          <span>สรุปสถานะงบประมาณประจำปี</span>
+        </div>
+        <h3 class="text-xl sm:text-2xl font-bold text-rid-deep tracking-tight">
+          ภาพรวมงบประมาณ ปีงบประมาณ 2570
+        </h3>
+        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">
+          อ้างอิงข้อมูลจากแผ่นงาน “สรุป ปี70” · หน่วยเบิกจ่ายโครงการชลประทานอุตรดิตถ์
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 no-print">
+        <button
+          type="button"
+          onclick="switchToWorkbook()"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-rid-mint text-rid-deep border border-emerald-900/15 text-xs sm:text-sm font-medium shadow-xs transition-all cursor-pointer">
+          <i data-lucide="folder-open" class="w-4 h-4 text-rid-emerald"></i>
+          <span>ดูรายละเอียดรายแผ่นงาน</span>
+        </button>
+        <button
+          type="button"
+           onclick="downloadFullPDF(this)"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rid-emerald hover:bg-rid-teal text-white text-xs sm:text-sm font-medium shadow-glow transition-all cursor-pointer">
+        <i data-lucide="file-down" class="w-4 h-4"></i>
+  <span>บันทึกเป็นไฟล์ PDF</span>
+</button>
+      </div>
+    </div>
+
+    <!-- 1. การ์ด KPI หลัก 4 ใบ -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5" id="metrics"></div>
+
+    <!-- 2. แถบสรุปไฮไลต์ 3 ใบ -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5" id="highlights"></div>
+
+    <!-- 3. ส่วนกราฟวิเคราะห์ข้อมูล (Visual Analytics) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6">
+      <!-- กราฟแท่งซ้อนแยกตามหมวดงบประมาณ -->
+      <div class="xl:col-span-7 glass-card rounded-3xl p-5 sm:p-6 shadow-soft">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-5">
+          <div>
+            <h4 class="text-base sm:text-lg font-bold text-rid-deep flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-emerald-100 text-rid-emerald flex items-center justify-center">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+              </span>
+              สัดส่วนการเบิกจ่ายและผูกพัน แยกตามหมวดงบประมาณ
+            </h4>
+            <p class="text-slate-500 text-xs sm:text-[13px] mt-0.5">
+              เปรียบเทียบผลเบิกจ่ายจริง ยอดผูกพัน และงบคงเหลือในแต่ละหมวด
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600 bg-rid-mist px-3 py-1.5 rounded-xl border border-emerald-900/10 shrink-0">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>เบิกจ่ายแล้ว</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>ผูกพัน</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-200"></span>คงเหลือ</span>
+          </div>
+        </div>
+        <div class="space-y-3.5" id="categoryChart"></div>
+      </div>
+
+      <!-- กราฟโดนัทและสัดส่วนรายหน่วยงาน -->
+      <div class="xl:col-span-5 glass-card rounded-3xl p-5 sm:p-6 shadow-soft flex flex-col justify-between">
+        <div>
+          <div class="mb-4">
+            <h4 class="text-base sm:text-lg font-bold text-rid-deep flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                <i data-lucide="pie-chart" class="w-4 h-4"></i>
+              </span>
+              สัดส่วนการใช้จ่ายภาพรวม &amp; รายหน่วยงาน
+            </h4>
+            <p class="text-slate-500 text-xs sm:text-[13px] mt-0.5">
+              สรุปร้อยละการบริหารงบประมาณและงบจัดสรรรายโครงการ
+            </p>
+          </div>
+          <div id="donutAndAgencies"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. ตารางสรุปผลการเบิกจ่าย -->
+    <div class="glass-card rounded-3xl p-5 sm:p-6 shadow-soft">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-rid-deep flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center">
+              <i data-lucide="list-checks" class="w-4 h-4"></i>
+            </span>
+            ตารางสรุปผลการเบิกจ่ายตามรายการงบประมาณ
+          </h3>
+          <p class="text-slate-500 text-xs sm:text-[13px] mt-0.5">
+            หน่วย: บาท · เลือกมุมมองแสดงรายการทั้งหมดหรือเฉพาะหมวดหลักได้
+          </p>
+        </div>
+        <div class="inline-flex p-1 rounded-xl bg-rid-mist border border-emerald-900/10 gap-1 self-start sm:self-auto no-print">
+          <button
+            id="btnAllRows"
+            type="button"
+            onclick="setOverviewMode('all')"
+            class="px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold bg-white text-rid-deep shadow-xs transition-all cursor-pointer">
+            แสดงทุกรายการ
+          </button>
+          <button
+            id="btnCatOnly"
+            type="button"
+            onclick="setOverviewMode('cat')"
+            class="px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] font-medium text-slate-600 hover:text-rid-deep transition-all cursor-pointer">
+            เฉพาะหมวดหลัก
+          </button>
+        </div>
+      </div>
+      <div id="summaryTable" class="table-wrap"></div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: ข้อมูลทุกแผ่นงาน (EXCEL WORKBOOK) -->
+  <section id="workbook" class="hidden space-y-6">
+    <div>
+      <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-rid-emerald bg-rid-mint px-3 py-1 rounded-full mb-2">
+        <i data-lucide="database" class="w-3.5 h-3.5 text-rid-gold"></i>
+        <span>ฐานข้อมูลทะเบียนคุมและรายงานแยกแผ่นงาน</span>
+      </div>
+      <h3 class="text-xl sm:text-2xl font-bold text-rid-deep tracking-tight">
+        ข้อมูลจากไฟล์ Excel ทั้งหมด (24 แผ่นงาน)
+      </h3>
+      <p class="text-slate-500 text-xs sm:text-sm mt-0.5">
+        เลือกแผ่นงานเพื่อตรวจสอบรายละเอียด · เจ้าหน้าที่ที่เข้าสู่ระบบสามารถแก้ไข เพิ่ม/ลบแถว และส่งออกไฟล์ได้
+      </p>
+    </div>
+
+    <div class="glass-card rounded-3xl p-5 sm:p-6 shadow-soft">
+      <!-- แถบปุ่มเลือกแผ่นงานแบบ Pills เลื่อนแนวนอนได้ -->
+      <div id="sheetPills" class="sheet-pills flex gap-2 overflow-x-auto pb-3.5 mb-4 border-b border-emerald-900/10"></div>
+
+      <!-- แถบเลือกแผ่นงาน + ค้นหา -->
+      <div class="flex flex-col md:flex-row items-stretch md:items-center gap-3 mb-4">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <label class="text-sm font-semibold text-rid-deep whitespace-nowrap flex items-center gap-1.5" for="sheetSelect">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-rid-emerald"></i>
+            <span>แผ่นงาน:</span>
+          </label>
+          <select
+            id="sheetSelect"
+            onchange="changeSheet()"
+            class="min-w-[230px] rounded-xl border border-emerald-900/15 bg-white px-3.5 py-2.5 text-sm font-medium text-rid-deep focus:outline-none focus:border-rid-emerald focus:ring-2 focus:ring-rid-emerald/15 cursor-pointer">
+          </select>
+        </div>
+
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="tableSearch"
+            oninput="filterSheet()"
+            placeholder="ค้นหาข้อความ, เลขที่ ขบ., ชื่อโครงการ หรือจำนวนเงิน..."
+            class="w-full rounded-xl border border-emerald-900/15 bg-white pl-10 pr-9 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-rid-emerald focus:ring-2 focus:ring-rid-emerald/15">
+          <button
+            id="clearSearchBtn"
+            type="button"
+            title="ล้างคำค้นหา"
+            onclick="clearSearch()"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs cursor-pointer">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- แถบเครื่องมือสำหรับเจ้าหน้าที่ (แสดงเมื่อเข้าสู่ระบบ) -->
+      <div id="editToolbar" class="hidden flex flex-wrap items-center gap-2.5 p-3.5 mb-4 rounded-2xl bg-rid-mint/80 border border-emerald-800/15">
+        <button type="button" id="editToggle" onclick="toggleEdit()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rid-emerald hover:bg-rid-teal text-white text-xs sm:text-sm font-medium shadow-xs transition-all cursor-pointer">
+          <i data-lucide="edit-3" class="w-4 h-4"></i>
+          <span>เปิดโหมดแก้ไข</span>
+        </button>
+        <button type="button" onclick="addRow()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-rid-deep border border-emerald-800/20 text-xs sm:text-sm font-medium transition-all cursor-pointer">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
+          <span>เพิ่มแถว</span>
+        </button>
+        <button type="button" onclick="deleteLastRow()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs sm:text-sm font-medium transition-all cursor-pointer">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>ลบแถวสุดท้าย</span>
+        </button>
+        <button type="button" onclick="saveChanges()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-medium shadow-xs transition-all cursor-pointer">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          <span>บันทึกการแก้ไข</span>
+        </button>
+
+        <div class="flex-1"></div>
+
+        <button type="button" onclick="exportWorkbook()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-rid-emerald border border-emerald-800/20 text-xs sm:text-sm font-medium transition-all cursor-pointer">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>ส่งออก Excel</span>
+        </button>
+        <label for="excelUpload" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-rid-emerald border border-emerald-800/20 text-xs sm:text-sm font-medium transition-all cursor-pointer">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>นำเข้า Excel ใหม่</span>
+        </label>
+        <input id="excelUpload" class="hidden" type="file" accept=".xlsx,.xls" onchange="importWorkbook(event)">
+      </div>
+      <div id="sheetMeta" class="text-xs sm:text-sm text-slate-500 mb-3 flex flex-wrap items-center gap-2"></div>
+      <div id="sheetTotalBanner" class="hidden mb-4"></div>
+      <div id="sheetTable" class="table-wrap"></div>
+      <div id="status" class="text-xs sm:text-sm text-rid-emerald font-medium mt-3"></div>
+    </div>
+
+    <!-- ประวัติการแก้ไข -->
+    <div class="glass-card rounded-3xl p-5 sm:p-6 shadow-soft">
+      <h3 class="text-sm sm:text-base font-bold text-rid-deep flex items-center gap-2 mb-2.5">
+        <i data-lucide="history" class="w-4 h-4 text-rid-gold"></i>
+        <span>ประวัติการแก้ไขในเบราว์เซอร์นี้</span>
+      </h3>
+      <div id="audit" class="text-xs sm:text-sm text-slate-500 leading-relaxed">ยังไม่มีประวัติ</div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= FOOTER ================= -->
+<footer class="bg-[#06221d] text-emerald-100/85 border-t-2 border-rid-gold/40 mt-auto">
+  <div class="max-w-[1440px] mx-auto px-5 sm:px-8 py-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs sm:text-[13.5px]">
+    <div class="space-y-1">
+      <div class="text-white font-semibold text-base flex items-center gap-2">
+        <i data-lucide="coins" class="w-4 h-4 text-amber-400"></i>
+        <span>โครงการชลประทานอุตรดิตถ์</span>
+      </div>
+      <p class="text-emerald-200/75">
+        กรมชลประทาน กระทรวงเกษตรและสหกรณ์ · รหัสหน่วยเบิกจ่าย 0700300043
+      </p>
+    </div>
+    <div class="sm:text-right text-emerald-200/75 space-y-1">
+      <p>ข้อมูลตั้งต้นจากไฟล์รายงานผลการเบิกจ่ายงบประมาณ Excel</p>
+      <p>งานบัญชีการเงิน โครงการชลประทานอุตรดิตถ์ · โทร. 055-428285</p>
+    </div>
+  </div>
+</footer>
+
+<!-- ================= LOGIN MODAL ================= -->
+<div id="loginOverlay" onclick="if(event.target===this)closeLogin()" class="hidden fixed inset-0 z-50 bg-[#051d18]/70 backdrop-blur-sm items-center justify-center p-4">
+  <div class="bg-white rounded-3xl p-7 sm:p-8 w-full max-w-md shadow-2xl border border-emerald-900/10 transform transition-all">
+    <div class="flex items-center gap-3 mb-2">
+      <div class="w-11 h-11 rounded-2xl bg-rid-mint text-rid-emerald flex items-center justify-center">
+        <i data-lucide="key-round" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h3 class="text-lg sm:text-xl font-bold text-rid-deep">เข้าสู่ระบบเจ้าหน้าที่</h3>
+        <p class="text-xs sm:text-sm text-slate-500">สำหรับผู้ดูแลระบบจัดการข้อมูลรายงานผลเบิกจ่าย</p>
+      </div>
+    </div>
+
+    <form onsubmit="login(event)" class="mt-5 space-y-4">
+      <div>
+        <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">ชื่อผู้ใช้</label>
+        <input id="username" autocomplete="username" placeholder="ระบุชื่อผู้ใช้" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-rid-emerald focus:ring-2 focus:ring-rid-emerald/15">
+      </div>
+      <div>
+        <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">รหัสผ่าน</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="ระบุรหัสผ่าน" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-rid-emerald focus:ring-2 focus:ring-rid-emerald/15">
+      </div>
+      <div class="pt-2 space-y-2.5">
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-rid-emerald hover:bg-rid-teal text-white font-medium text-sm shadow-glow transition-all cursor-pointer">
+          เข้าสู่ระบบ
+        </button>
+        <button type="button" onclick="closeLogin()" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-sm transition-all cursor-pointer">
+          ยกเลิก
+        </button>
+      </div>
+    </form>
+
+    <div class="mt-5 pt-4 border-t border-slate-100 text-xs space-y-1">
+      <p class="text-slate-500">บัญชีทดลอง: <strong class="text-rid-deep">admin</strong> / <strong class="text-rid-deep">admin123</strong></p>
+      <p class="text-amber-700">หมายเหตุ: บัญชีนี้เป็นระบบตรวจสอบฝั่งเบราว์เซอร์สำหรับใช้งานภายใน</p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CLOUD STATUS ================= -->
+<div id="cloudStatus" class="fixed bottom-6 left-6 z-40 hidden items-center gap-1.5 rounded-full bg-white border border-slate-200 shadow-md px-3 py-1.5 text-xs font-medium text-slate-600">
+  <span id="cloudDot" class="inline-block w-2 h-2 rounded-full bg-slate-400"></span>
+  <span id="cloudText"></span>
+</div>
+
+<!-- ================= TOAST NOTIFICATION ================= -->
+<div id="toastBox" role="status" aria-live="polite" class="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-rid-deep text-white text-sm font-medium shadow-xl translate-y-6 opacity-0 pointer-events-none transition-all duration-300"></div>
+
+<script>
+// ข้อมูลตั้งต้นจากไฟล์ Excel ครบทั้ง 24 แผ่นงาน
+const initialData = [{"name":"สรุป","rows":[["สรุปเบิกจ่าย ปีงบประมาณ 2569 (งบ พรบ. 2569)"],["ลำดับ","ชื่อหน่วยรับงบประมาณ","งบจัดสรร","เบิกจ่าย","ผูกพันแล้ว","คาดว่าเบิกจ่าย ","คงเหลือ","% เบิกจ่าย"],[null,null,null,null,null,"ณ สิ้นไตรมาส 2"],[1,"โครงการชลประทานอุตรดิตถ์ ",131186100,443729.8,180547,null,130561823.2,0.338244524381775],[2,"โครงการส่งน้ำและบำรุงรักษาผาจุก",63495200,6978503.58,6575102,null,49941594.42,10.99060020285],[3,"สำนักงานก่อสร้างชลประทานขนาดใหญ่ที่ 3",223223818.42,97932376.09,81955235.7,null,43336206.63,43.8718308750271],[4,"สำนักงานก่อสร้างชลประทานขนาดใหญ่ที่ 4 (อุตรดิตถ์)",505715900,268855126,199246150.31,null,37614623.6900001,53.1632732923762],["รวม",null,923621018.42,374209735.47,287957035.01,0,261454247.94,40.515506685864]]},{"name":"สรุป ปี70","rows":[["สรุปเบิกจ่าย ปีงบประมาณ 2570"],["หน่วยเบิกจ่ายโครงการชลประทานอุตรดิตถ์ (0700300043)"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],["ลำดับ","รายการงบประมาณ","เงินจัดสรร (บาท)","ผูกพัน (บาท)","ผลเบิกจ่าย ",null,"คงเหลือ"],[null,null,null,null,"บาท","%"],[1,"งบดำเนินงาน",792142.09,125695,533402.68,67.3367425785947,133044.41],[null,"โครงการชลประทานอุตรดิตถ์ ",387598.71,124995,191341.74,49.3659382922095,71261.97],[null,"โครงการส่งน้ำและบำรุงรักษาผาจุก",404543.38,700,342060.94,84.5548232676555,61782.4399999999],[2,"งบ พรบ. 2569",266241300,7549449,8959817.83,3.36529976002972,249732033.17],[null,"โครงการชลประทานอุตรดิตถ์ ",131186100,180547,443729.8,0.338244524381775,130561823.2],[null,"โครงการส่งน้ำและบำรุงรักษาผาจุก",63495200,6575102,6978503.58,10.99060020285,49941594.42],[null,"โครงการก่อสร้างสำนักงานชลประทานที่ 3",60000000,0,1496567.3,2.49427883333333,58503432.7],[null,"โครงการส่งน้ำและบำรุงรักษายมน่าน ",0,0,0,"#DIV/0!",0],[null,"สำนักเครื่องจักรกลที่ 2 ",11560000,793800,41017.15,0.354819636678201,10725182.85],[3,"งบรายจ่ายอื่น",43400,0,0,0,43400],[null,"โครงการชลประทานอุตรดิตถ์ ",43400,0,0,0,43400],[null,"โครงการส่งน้ำและบำรุงรักษาผาจุก",0,0,0,"#DIV/0!",0],[null,"โครงการส่งน้ำและบำรุงรักษายมน่าน ",0,0,0,0,0],[4,"งบกลาง",0,0,0,0,0],[null,"โครงการชลประทานอุตรดิตถ์ ",0,0,0,0,0],[null,"โครงการส่งน้ำและบำรุงรักษาผาจุก",0,0,0,0,0],[5,"ค่าซ่อมแซมโครงการเนื่องจากอุทกภัย",0,0,0,"#DIV/0!",0],[null,"โครงการชลประทานอุตรดิตถ์ ",0,0,0,"#DIV/0!",0],[null,"โครงการส่งน้ำและบำรุงรักษาผาจุก",0,0,0,0,0],[null,"รวม",267076842.09,7675144,9493220.51,3.55449032409967,249908477.58],[],[5,"เงินฝากกองคลัง (เงินนอกงบประมาณ)",5918200,0,561990,9.49596160994897,5356210],[null,"โครงการชลประทานอุตรดิตถ์  (เงินทุนหมุนเวียนเพื่อการชลประทาน) รหัส10966",756240,0,27195,0,729045],[null,"โครงการชลประทานอุตรดิตถ์  (เงินทุนวิจัย) รหัส10789",4156000,0,491010,11.8144850818094,3664990],[null,"โครงการส่งน้ำและบำรุงรักษาผาจุก (เงินทุนหมุนเวียนเพื่อการชลประทาน) รหัส 10966",1005960,0,43785,0,962175],[null,"สำนักงานจัดรูปที่ดินและจัดระบบน้ำเพื่อเกษตรกรรม ที่ 4 รหัส 10983 ",0,0,0,0,0],[6,"งบพัฒนาจังหวัด ปี 2570",0,0,0,0,0],[null,"โครงการชลประทานอุตรดิตถ์ ",0,0,0,0,0],[],[],[],[],[null,null,267076842.09,7675144,9493220.51,null,249908477.58],[null,null,0,0,0,null,0]]},{"name":"เบิกจ่าย 23-27ธค.67 ","rows":[["รายงานผลการเบิกจ่าย บก.104/107 งบ.156 ตามรายละเอียดสำคัญประกอบ"],["ระหว่างวันที่ 23/12/2567 - 27/12/2567  ศูนย์ต้นทุน 00043 โครงการชลประทานอุตรดิตก์"],[],["งบจังหวัด"],["เลขที่ ตส.","วันที่","ลำดับ","เลขที่รับ","ชื่อผู้เบิก","ประเภทรายจ่าย","จำนวนเงิน","บัญชีแยกประเภท","เลขที่ ขบ.","รหัสงบประมาณ","ชื่อรหัสงบประมาณ","แหล่งของเงิน","กิจกรรมหลัก","กิจกรรมย่อย","เลขสำรองเงินกันเหลื่อมปี","วันที่ส่งเบิก","วันที่จ่าย"],[" - "," 25 ธ.ค. 2567","1","สชป. วศ/06/02/85/2567 ","บริษัทศารภัทรโฮม จำกัด","บัญชีพักงานระหว่างก่อสร้าง",86183,1211010102," - ","70175380020003220006","ซ่อมแซมอาคารป้องกันการกัดเซาะระบบระบายน้ำแก้มลิงบึงช่อ",6711320,"70175670014500000"," - ","CK "," 25 ธ.ค. 2567","อยู่ระหว่างเบิกโดยสำนักงานจังหวัด"],[" - "," 27 ธ.ค. 2567",2,"สชป.(ชก)3.06/89/2567"," หจก.อุทัยบริการ","บัญชีพักงานระหว่างก่อสร้าง",19999.5,1211010102," - ","70175380020003220002","ก่อสร้างระบบกระจายน้ำพร้อมอาคารประกอบบ้านโป่งแก้ว",6711320,"70175670014500000"," - ","CK "," 27 ธ.ค. 2567","อยู่ระหว่างเบิกโดยสำนักงานจังหวัด"],[null,null,null,null,null,null,106182.5],["งบกันเหลื่อมปี"],["เลขที่ ตส.","วันที่","ลำดับ","เลขที่รับ","ชื่อผู้เบิก","ประเภทรายจ่าย","จำนวนเงิน","บัญชีแยกประเภท","เลขสำรองเงิน","เลขที่ ขบ.","รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมหลัก","กิจกรรมย่อย","เลขสำรองเงินกันเหลื่อมปี","วันที่ส่งเบิก","วันที่จ่าย"],["18450","27/12/2567","1","150-159","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง","422,247.30","1211010102","CK00005391","3600039086","07003660036003220030","6711320","07003670006200000","670006200000182","CK "," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["18452","27/12/2567",2,"169-172","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา","198,375.00","5104010107","CK00005368","3600039522","07003660088003215348","6711320","07003678272700000","678272700000191","CK "," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["รวม",null,null,null,null,null,"620,622.30"],["งบ พรบ .2568"],["เลขที่ ตส.","วันที่","ลำดับ","เลขที่รับ","ชื่อผู้เบิก","ประเภทรายจ่าย","จำนวนเงิน","บัญชีแยกประเภท","เลขที่ ขบ.","รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมหลัก","กิจกรรมย่อย","กิจกรรมย่อย","เลขสำรองเงินกันเหลื่อมปี","วันที่ส่งเบิก","วันที่จ่าย"],["032182","24/12/2567",1,"สชป.(จน)3.06/423/2567","หจก.คชาภัสร์ คอนสตรัคชั่น","ค่าซ่อมแซมและบำรุงรักษา",39488,"5104010107","3100038029","07003550088003217384","6811320","07003688272700000","688272700000198",null,null," 24 ธ.ค. 2567"," 27 ธ.ค. 2567"],["032191","24/12/2567",2,"สชป.(สบ.3)3.06/76/2567","หจก.ศุนย์อะไหล่ยนต์แม่เจริญทรัพย์","พักงานระหว่างก่อสร้าง",25900,"1211010102","3100038032","07003550036003210259","6811320","07003680006200000","680006200000182",null,null," 24 ธ.ค. 2567"," 27 ธ.ค. 2567"],["032195","24/12/2567",3,"สชป(สบ.1)3.06/432/2567","บริษัท ศารภัทร โฮม จำกัด","ค่าซ่อมแซมและบำรุงรักษา",20410,"5104010107","3100038033","07003550088003217383","6811320","07003688272700000","688272700000198",null,null," 24 ธ.ค. 2567"," 27 ธ.ค. 2567"],["032200","24/12/2567",4,"สชป(สบ.1)3.06/430/2567","บริษัท ศารภัทร โฮม จำกัด","ค่าซ่อมแซมและบำรุงรักษา",20435,"5104010107","3100038034","07003550088003217382","6811320","07003688272700000","688272700000198",null,null," 24 ธ.ค. 2567"," 27 ธ.ค. 2567"],["032208","24/12/2567",5,"สชป.(ชก)3.06/85/2567","บริษัท ศารภัทร โฮม จำกัด","ค่าซ่อมแซมและบำรุงรักษา",54329.04,"5104010107","3100038035","07003570001003210520","6811320","07003688305300000","688305300000202",null,null," 24 ธ.ค. 2567"," 27 ธ.ค. 2567"],["032371","24/12/2567",6,"สชป(จน)3.06/326/2567","หจก.อุตรดิตถ์จันทร์พานิช ปุ๋ย ยา (2013)","ค่าซ่อมแซมและบำรุงรักษา",1338496.19,"5104010107","3100038273","07003550088003217384","6811320","07003688272700000","688272700000000",null,null," 24 ธ.ค. 2567"," 27 ธ.ค. 2567"],["034033","25/12/2567",7,"สชป.(สบ.1)3.06/446/2567","บริษัท คลังเครื่องเขียน อภิญญา จำกัด","ค่าซ่อมแซมและบำรุงรักษา",15182,"5104010107","3100039751","07003570001003210521","6811320","07003688305300000","688305300000202",null,null," 25 ธ.ค. 2567"," 27 ธ.ค. 2567"],["034043","25/12/2567",8,"สชป(วศ)3.06/02/81/67","บริษัท ศารภัทร โฮม จำกัด","ค่าซ่อมแซมและบำรุงรักษา",268318.33,"5104010107","3100039738","07003550088003217404","6811320","07003688272700000","688272700000198",null,null," 25 ธ.ค. 2567"," 27 ธ.ค. 2567"],["035855","27/12/2567",9,"178","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",31740,"5104010107","3600039546","07003570001003210520","6811320","07003688305300000","688305300000202",null,null," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["035867","27/12/2567",10,"179-180","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",79350,"5104010107","3600039552","07003550088003217412","6811320","07003688272700000","688272700000198",null,null," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["035875","27/12/2567",11,"176-177","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",111090,"5104010107","3600039539","07003550088003217422","6811320","07003688272700000","688272700000198",null,null," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["035884","27/12/2567",12,"174-175","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",109899.45,"5104010107","3600039531","07003550088003217428","6811320","07003688272700000","688272700000198",null,null," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["035897","27/12/2567",13,"152-163","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง",365188.05,"1211010102","3600039558","07003540037003220362","6811320","07003688305400000","688305400000159",null,null," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["035904","27/12/2567",14,"164-168","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง",230466.2,"1211010102","3600039505","07003540037003220362","6811320","07003688305400000","688305400000159",null,null," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["035911","27/12/2567",15,"181-182","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง",76176.2,"1211010102","3600039561","07003540037003220362","6811320","07003688305400000","688305400000159",null,null," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["035918","27/12/2567",16,"168","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",39675,"5104010107","3600039512","07003550088003217401","6811320","07003688272700000","688272700000198",null,null," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],["035920","27/12/2567",17,"173","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",39675,"5104010107","3600039527","07003550088003217413","6811320","07003688272700000","688272700000198",null,null," 27 ธ.ค. 2567"," 2 ม.ค. 2568"],[null,"27/12/2567",18,"สชป.(สบ.1)3.06/457/2567","บริษัท อุทัยยนตการ จำกัด","ค่าซ่อมแซมและบำรุงรักษา",3337.33,"5104010107",3100042053,"07003550088003217419","6811320","07003688272700000","688272700000198",null,null," 27 ธ.ค. 2567"," 7 ม.ค. 2568"],[null,"27/12/2567",19,"สชป.(จน)3.06/288/2567","องค์การอุตสาหกรรมป่าไม้","พักงานระหว่างก่อสร้าง",1161202.07,1211010102,3100041995,"07003540037003220362","6811320","07003688305400000","688305400000159",null,null," 27 ธ.ค. 2567"," 6 ม.ค. 2568"],[null,"27/12/2567",20,"สชป.(สบ.1)3.06/456/2567","บริษัทสตาร์โอเอแอนด์คอมมูนิเคชั่น","ค่าซ่อมแซมและบำรุงรักษา",36420,5104010107,3100041995,"07003570001003210521","6811320","07003688305300000","688305300000202",null,null," 27 ธ.ค. 2567"," 6 ม.ค. 2568"],[null,"27/12/2567",21,"สชป.(ชก)3.06/86/2567","บริษัทสตาร์โอเอแอนด์คอมมูนิเคชั่น","ค่าซ่อมแซมและบำรุงรักษา",48530,5104010107,3100042046,"07003550088003217401","6811320","07003688272700000","688272700000198",null,null," 27 ธ.ค. 2567"," 6 ม.ค. 2568"],["รวม",null,null,null,null,null,4115307.86],[],[null,null,null,null,null,null,4115307.86],[null,null,null,null,null,null,0]]},{"name":"เบิกจ่าย1-3มค.68","rows":[["รายงานผลการเบิกจ่าย บก.104/107 งบ.156 ตามรายละเอียดสำคัญประกอบ"],["ระหว่างวันที่ 01/01/2568 - 03/01/2568  ศูนย์ต้นทุน 00043 โครงการชลประทานอุตรดิตก์"],["งบ พรบ .2568"],["เลขที่ ตส.","วันที่","ลำดับ","เลขที่รับ","ชื่อผู้เบิก","ประเภทรายจ่าย","จำนวนเงิน","บัญชีแยกประเภท",null,"เลขที่ ขบ.","รหัสงบประมาณ","ชื่องบประมาณ","แหล่งของเงิน","กิจกรรมหลัก","กิจกรรมย่อย","วันที่เบิก","วันที่จ่าย"],["036618","02/01/2568","1","170","โครงการชลประทานอุตรดิตถ์","ค่าตอบแทนการปฏิบัติงาน","3,600.00","5104040102",null,"3600041588","07003572001002000000","ค่าตอบแทนใช้สอยหและวัสดุ","6811210","07003688305300000","688305300000000"," 2 ม.ค. 2568"," 3 ม.ค. 2568"],["036667","02/01/2568",2,"171-174","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา","45,171.00","1211010102",null,"3600041605","07003540037003220362","สถานีสูบน้ำด้วยไฟฟ้าพร้อมระบบส่งน้ำ บ้านวังปรากฏ","6811320","07003688305400000","688305400000159"," 2 ม.ค. 2568"," 3 ม.ค. 2568"],["037520","03/01/2568",3,"183","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา","31,740.00","5104010107",null,"3600042096","07003550088003217428","บำรุงรักษาหัวงาน พื้นที่ 612 ไร่","6811320","07003688272700000","688272700000198"," 3 ม.ค. 2568"," 7 ม.ค. 2568"],["037526","03/01/2568",4,"178-179","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง","37,588.40","1211010102",null,"3600042104","07003540037003220362","สถานีสูบน้ำด้วยไฟฟ้าพร้อมระบบส่งน้ำ บ้านวังปรากฏ","6811320","07003688305400000","688305400000159"," 3 ม.ค. 2568"," 7 ม.ค. 2568"],["037533","03/01/2568",5,"177","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง","4,700.00","1211010102",null,"3600042105","07003550036003210259","ปรับปรุงท่อระบายน้ำลอดคลองซอย 5 กม.1+465","6811320","07003680006200000","680006200000182"," 3 ม.ค. 2568"," 7 ม.ค. 2568"],["037537","03/01/2568",6,"176","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา","5,700.00","5104010107",null,"3600042107","07003550088003217413","ซ่อมแซมอาคารระบายน้ำ (แห่งที่7)","6811320","07003688272700000","688272700000198"," 3 ม.ค. 2568"," 7 ม.ค. 2568"],["037652","03/01/2568",7,"185-191","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา","209,745.40","5104010107",null,"3600042266","07003550088003217408","ซ่อมแซมอาคารกัดเซาะท้าย ปตร.ปากคลองส่งน้ำสายใหญ่ฝายน้ำปาด","6811320","07003688272700000","688272700000198"," 3 ม.ค. 2568"," 7 ม.ค. 2568"],["037660","03/01/2568",8,"184-188","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา","91,741.95","5104010107",null,"3600042263","07003550088003217390","ซ่อมแซมคูส่งน้ำที่ 4 ขวา คลองส่งน้ำสายใหญ่ฝายน้ำปาด","6811320","07003688272700000","688272700000198"," 3 ม.ค. 2568"," 7 ม.ค. 2568"],["รวม",null,null,null,null,null,"429,986.75"],[],[],["งบกันเหลื่อมปี"],["เลขที่ ตส.","วันที่","ลำดับ","เลขที่รับ","ชื่อผู้เบิก","ประเภทรายจ่าย","จำนวนเงิน","บัญชีแยกประเภท","เลขสำรองเงิน","เลขที่ ขบ.","รหัสงบประมาณ","ชื่องบประมาณ","แหล่งของเงิน","กิจกรรมหลัก","กิจกรรมย่อย","วันที่เบิก","วันที่จ่าย"],["18948","03/01/2568","1","180-183","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง","42,960.00","1211010102","CK00005391","3600042102","07003660036003220030","ปรับปรุงท่อส่งน้ำโครงการช่วยเหลือผู้อพยพท้ายเขื่อนสิริกิติ์","6711320","07003670006200000","670006200000182"," 3 ม.ค. 2568"," 7 ม.ค. 2568"],["19006","03/01/2568",2,"187","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง","30,640.00","1211010102","CK00005391","3600042251","07003660036003220030","ปรับปรุงท่อส่งน้ำโครงการช่วยเหลือผู้อพยพท้ายเขื่อนสิริกิติ์","6711320","07003670006200000","670006200000182"," 3 ม.ค. 2568"," 7 ม.ค. 2568"],["รวม",null,null,null,null,null,"73,600.00"]]},{"name":"เบิก6-10มค.68","rows":[["รายงานผลการเบิกจ่าย บก.104/107 งบ.156 ตามรายละเอียดสำคัญประกอบ"],["ระหว่างวันที่ 06/01/2568 - 10/01/2568  ศูนย์ต้นทุน 00043 โครงการชลประทานอุตรดิตก์"],[],["เลขที่ ตส.","วันที่","ลำดับ","เลขที่รับ","ชื่อผู้เบิก","ประเภทรายจ่าย","จำนวนเงิน","บัญชีแยกประเภท","เลขที่ ขบ.","รหัสงบประมาณ","รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมหลัก","กิจกรรมย่อย","วันที่เบิก","วันที่จ่าย"],["040110","07/01/2568","1","สชป(สบ.3)3.06/79/2567","บริษัท เออร์เบิร์น เอนเนอร์จี จำกัด","ค่าซ่อมแซมและบำรุงรักษา",27972.5,"5104010107","3100043904","07003550088003217388","ซ่อมแซมคลองส่งน้ำซอย 3R ฝายคลองตรอน ","6811320","07003688272700000","688272700000198"," 7 ม.ค. 2568"," 10 ม.ค. 2568"],["040115","07/01/2568",2,"สชป(สบ.3)3.06/80/2567","หจก.อุทัยบริการ","ค่าซ่อมแซมและบำรุงรักษา",27972.5,"5104010107","3100043905","07003550088003217389","ซ่อมแซมคลองส่งน้ำซอย 5R ฝายคลองตรอน","6811320","07003688272700000","688272700000198"," 7 ม.ค. 2568"," 10 ม.ค. 2568"],["040122","07/01/2568",3,"สชป.(สบ.1)3.06/346/2567","องค์การอุตสาหกรรมป่าไม้","ค่าซ่อมแซมและบำรุงรักษา",111256.17,"5104010107","3100043911","07003550088003217419","ซ่อมแซมอาคารอัดน้ำกลางคลอง น้ำริด ช่วงที่ 2 กม.2+000","6811320","07003688272700000","688272700000000"," 7 ม.ค. 2568"," 10 ม.ค. 2568"],["040126","07/01/2568",4,"สชป(สบ.1)3.06/343/2567","องค์การอุตสาหกรรมป่าไม้","ค่าซ่อมแซมและบำรุงรักษา",146538.52,"5104010107","3100043909","07003570001003210521","ซ่อมแซมที่ทำการฝ่ายส่งน้ำและบำรุงรักษาที่ 1 ","6811320","07003688305300000","688305300000000"," 7 ม.ค. 2568"," 10 ม.ค. 2568"],["040131","07/01/2568",5,"สชป(สบ.3)3.06/81/2567","หจก.อุทัยบริการ","พักงานระหว่างก่อสร้าง",49982,"1211010102","3100043907","07003550036003210259","ปรับปรุงท่อระบายน้ำลอดคลองซอย 5 กม.1+465","6811320","07003680006200000","680006200000182"," 7 ม.ค. 2568"," 10 ม.ค. 2568"],["040143","07/01/2568",6,"สชป.(สบ.1)3.06/348/2567","องค์การอุตสาหกรรมป่าไม้","ค่าซ่อมแซมและบำรุงรักษา",96764.49,"5104010107","3100043915","07003550088003217418","ซ่อมแซมอาคารอัดน้ำกลางคลอง น้ำริด ช่วงที่ 1 กม.2+800","6811320","07003688272700000","688272700000000"," 7 ม.ค. 2568"," 10 ม.ค. 2568"],["040387","08/01/2568",7,"1-10","การไฟฟ้าส่วนภูมิภาค","ค่าไฟฟ้า",86921.06,"5104020101","3100044686","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040394","08/01/2568",8,"11","บริษัท ไปรษณีย์ไทย จำกัด","ค่าบริการไปรษณีย์",1582,"5104020107","3100044688","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040399","08/01/2568",9,"12","กองการประปาเทศบาลเมืองอุตรดิตถ์","ค่าน้ำประปาและน้ำบาดาล",560.68,"5104020103","3200000959","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 10 ม.ค. 2568"],["040404","08/01/2568",10,"13-16","การประปาส่วนภูมิภาค","ค่าน้ำประปาและน้ำบาดาล",5739.48,"5104020103","3100044692","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040454","08/01/2568",11,"29","บ.ทริปเปิลที บรอดแบนด์ จำกัด(มหาชน)","ค่าบริการสื่อสารและโทรคมนาคม",683.73,"5104020106","3100044696","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040464","08/01/2568",12,"17-28","บริษัท โทรคมนาคมแห่งชาติ จำกัด (มหาชน)","ค่าบริการสื่อสารและโทรคมนาคม",1727.52,"5104020106","3100044700","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040466","08/01/2568",13,"30","บริษัท ไปรษณีย์ไทย จำกัด","ค่าบริการไปรษณีย์",1502,"5104020107","3100044706","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040470","08/01/2568",14,"31","กองการประปาเทศบาลเมืองอุตรดิตถ์","ค่าน้ำประปาและน้ำบาดาล",103.79,"5104020103","3200000965","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 10 ม.ค. 2568"],["040472","08/01/2568",15,"32-35","การประปาส่วนภูมิภาค","ค่าไฟฟ้า",6126.61,"5104020101","3100044715","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040474","08/01/2568",16,"48","บริษัท ทริปเปิลที อินเทอร์เน็ต จำกัด","ค่าบริการสื่อสารและโทรคมนาคม",683.73,"5104020106","3100044733","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040477","08/01/2568",17,"36-47","บริษัท โทรคมนาคมแห่งชาติ จำกัด (มหาชน)","ค่าบริการสื่อสารและโทรคมนาคม",1691.68,"5104020106","3100044741","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040479","08/01/2568",18,"40-47","บริษัท โทรคมนาคมแห่งชาติ จำกัด (มหาชน)","ค่าบริการสื่อสารและโทรคมนาคม",6741,"5104020106","3100044741","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040481","08/01/2568",19,"21-28","บริษัท โทรคมนาคมแห่งชาติ จำกัด (มหาชน)","ค่าบริการสื่อสารและโทรคมนาคม",6745.28,"5104020106","3100044700","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811240","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["040484","08/01/2568",20,"สชป(ชก)3.06/69/2567","บริษัท รักษาความปลอดภัยสันติราษฎร์ จำกัด","ค่าจ้างเหมาบริการ-บุคคลภายนอก",41665,"5104010112","3100044750","07003572001002000000","ค่าตอบแทนใช้สอยและวัสดุ","6811220","07003688305300000","688305300000000"," 8 ม.ค. 2568"," 13 ม.ค. 2568"],["041685","10/01/2568",21,"187","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",23805,"5104010107","3600044612","07003550088003217422","บำรุงรักษาคลองส่งน้ำ ระยะทาง 196 กิโลเมตร","6811320","07003688272700000","688272700000198"," 10 ม.ค. 2568"," 14 ม.ค. 2568"],["041689","10/01/2568",22,"189-193","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",34006.9,"5104010107","3600044618","07003550088003217393","ซ่อมแซมจุดจ่ายน้ำสายท่อ ท1-17.4 ซ. ระบบส่งน้ำโครงการช่วยเหลือผู้อพยพท้ายเขื่อนสิริกิติ์","6811320","07003688272700000","688272700000198"," 10 ม.ค. 2568"," 14 ม.ค. 2568"],["041691","10/01/2568",23,"188-192","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",78304.5,"5104010107","3600044623","07003550088003217415","ซ่อมแซมอาคารระบายอากาศสายท่อ ท1-17.4 ซ. ระบบส่งน้ำโครงการช่วยเหลือผู้อพยพท้ายเขื่อนสิริกิติ์ ","6811320","07003688272700000","688272700000198"," 10 ม.ค. 2568"," 14 ม.ค. 2568"],["041999","10/01/2568",24,"193-199","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง",127246.2,"1211010102","3600044799","07003540037003220362","สถานีสูบน้ำด้วยไฟฟ้าพร้อมระบบส่งน้ำ บ้านวังปรากฏ หมู่ 9 ตำบลป่าคาย","6811320","07003688305400000","688305400000159"," 10 ม.ค. 2568"," 14 ม.ค. 2568"],["042001","10/01/2568",25,"192-197","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",81474.15,"5104010107","3600044789","07003550088003217400","ซ่อมแซมท่อส่งน้ำพระราชดำริ โครงการช่วยเหลือผู้อพยพท้ายเขื่อนสิริกิติ์","6811320","07003688272700000","688272700000198"," 10 ม.ค. 2568"," 14 ม.ค. 2568"],["042323","10/01/2568",26,"210-217","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",161543.4,"5104010107","3600044945","07003550088003217388","ซ่อมแซมคลองส่งน้ำซอย 3R ฝายคลองตรอน ","6811320","07003688272700000","688272700000198"," 10 ม.ค. 2568"," 14 ม.ค. 2568"],["042333","10/01/2568",27,"212-224","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา",162943.4,"5104010107","3600044957","07003550088003217389","ซ่อมแซมคลองส่งน้ำซอย 5R ฝายคลองตรอน","6811320","07003688272700000","688272700000198"," 10 ม.ค. 2568"," 14 ม.ค. 2568"],["042345","10/01/2568",28,"214-220","โครงการชลประทานอุตรดิตถ์","พักงานระหว่างก่อสร้าง",189015.5,"1211010102","3600044960","07003550036003210259","ปรับปรุงท่อระบายน้ำลอดคลองซอย 5 กม.1+465","6811320","07003680006200000","680006200000182"," 10 ม.ค. 2568"," 14 ม.ค. 2568"],["รวม",null,null,null,null,null,1481298.79],[],[null,null,null,null,null,null,1481298.79],[],[null,null,null,null,null,null,0]]},{"name":"เบิก13-17มค.68","rows":[["รายงานผลการเบิกจ่าย บก.104/107 งบ.156 ตามรายละเอียดสำคัญประกอบ"],["ระหว่างวันที่ 13/01/2568 - 17/01/2568  ศูนย์ต้นทุน 00043 โครงการชลประทานอุตรดิตก์"],[],["เลขที่ ตส.","วันที่","ลำดับ","เลขที่รับ","ชื่อผู้เบิก","ประเภทรายจ่าย","จำนวนเงิน","บัญชีแยกประเภท","เลขที่ ขบ.","รหัสงบประมาณ","รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมหลัก","กิจกรรมย่อย","วันที่เบิก","วันที่จ่าย"],["042987","13/01/2568",1,"227-239","โครงการชลประทานอุตรดิตถ์","ค่าซ่อมแซมและบำรุงรักษา","203,220.60","5104010107","3600045143","07003550088003217404","ซ่อมแซมระบบส่งน้ำแก้มลิงคลองสิงห์แห่งที่ 3 (ระยะที่3)","6811320","07003688272700000","688272700000198"," 13 ม.ค.68"," 14 ม.ค.68"],["043955","14/01/2568",2,"สชป(วศ.2)3.06/83/2567","บริษัท คลังเครื่องเขียน อภิญญา จำกัด","ค่าซ่อมแซมและบำรุงรักษา","5,000.00","5104010107","3100048222","07003550088003217388","ซ่อมแซมคลองส่งน้ำซอย 3R ฝายคลองตรอน ","6811320","07003688272700000","688272700000198"," 14 ม.ค.68"," 17 ม.ค.68"],["043963","14/01/2568",3,"สชป(สบ.3)3.06/82/2567","บริษัท คลังเครื่องเขียน อภิญญา จำกัด","ค่าซ่อมแซมและบำรุงรักษา","5,000.00","5104010107","3100048209","07003550088003217389","ซ่อมแซมคลองส่งน้ำซอย 5R ฝายคลองตรอน ","6811320","07003688272700000","688272700000198"," 14 ม.ค.68"," 17 ม.ค.68"],["043968","14/01/2568",4,"สชป(สบ.3)3.06/84/2567","บริษัท คลังเครื่องเขียน อภิญญา จำกัด","พักงานระหว่างก่อสร้าง","19,995.00","1211010102","3100048215","07003550036003210259","ปรับปรุงท่อระบายน้ำลอดคลองซอย 5 กม.1+465 ","6811320","07003680006200000","680006200000182"," 14 ม.ค.68"," 17 ม.ค.68"],["043976","14/01/2568",5,"สชป(จน)3.06/480/2567","บริษัทสตาร์โอเอแอนด์คอมมูนิเคชั่นจำกัด","พักงานระหว่างก่อสร้าง","38,670.00","1211010102","3100048200","07003540037003220362","สถานีสูบน้ำด้วยไฟฟ้าพร้อมระบบส่งน้ำ บ้านวังปรากฏ หมู่ 9 ","6811320","07003688305400000","688305400000159"," 14 ม.ค.68"," 17 ม.ค.68"],["045043","15/01/2568",6,"ท.0001 อต.68/01","โครงการชลประทานอุตรดิตถ์","ลูกหนี้เงินยืมในงบประมาณ","4,800.00","1102010101","3600045987","07003550088005000005","ค่าใช้จ่ายเพื่อส่งเสริมการมีส่วนร่วมงานก่อสร้างแหล่งน้ำ","6811500","07003688272700000","688272700000000"," 15 ม.ค.68"," 16 ม.ค.68"],["045165","15/01/2568",7,"สชป(จน)3.06/466/2567","บริษัทสตาร์โอเอแอนด์คอมมูนิเคชั่นจำกัด","ค่าซ่อมแซมและบำรุงรักษา","38,080.00","5104010107","3100049326","07003550088003217425","บำรุงรักษาทางลำเลียงใหญ่ โครงการชลประทานอุตรดิตถ์ ระยะทาง 16.27 กิโลเมตร ","6811320","07003688272700000","688272700000198"," 15 ม.ค.68"," 21 ม.ค.68"],["045172","15/01/2568",8,"สชป(วศ.)3.06/02/98/2567","บริษัทสตาร์โอเอแอนด์คอมมูนิเคชั่นจำกัด","ค่าซ่อมแซมและบำรุงรักษา","30,400.00","5104010107","3100049326","07003550088003217412","ซ่อมแซมอาคารป้องกันการกัดเซาะในเขตโครงการชลประทานอุตรดิตถ์ ","6811320","07003688272700000","688272700000198"," 15 ม.ค.68"," 21 ม.ค.68"],["045185","15/01/2568",9,"สชป(สบ.3)3.06/85/2567","หจก.รุ่งโชคอิทธิพันธ์","พักงานระหว่างก่อสร้าง","79,830.00","1211010102","3100049355","07003550036003210259","ปรับปรุงท่อระบายน้ำลอดคลองซอย 5 กม.1+465 ","6811320","07003680006200000","680006200000182"," 15 ม.ค.68"," 21 ม.ค.68"],["045191","15/01/2568",10,"สชป(สบ.3)3.06/78/2567","หจก.รุ่งโชคอิทธิพันธ์","ค่าซ่อมแซมและบำรุงรักษา","15,745.00","5104010107","3100049355","07003550088003217389","ซ่อมแซมคลองส่งน้ำซอย 5R ฝายคลองตรอน ","6811320","07003688272700000","688272700000198"," 15 ม.ค.68"," 21 ม.ค.68"],["045204","15/01/2568",11,"สชป(สบ.3)3.06/77/2567","หจก.กิติกรินทร์","ค่าซ่อมแซมและบำรุงรักษา","16,460.00","5104010107","3100049369","07003550088003217388","ซ่อมแซมคลองส่งน้ำซอย 3R ฝายคลองตรอน ","6811320","07003688272700000","688272700000198"," 15 ม.ค.68"," 21 ม.ค.68"],["045212","15/01/2568",12,"สชป(จน)3.06/456/2567","หจก.คชาภัสร์ คอนสตรัคชั่น","ค่าซ่อมแซมและบำรุงรักษา","37,931.00","5104010107","3100049387","07003550088003217425","บำรุงรักษาทางลำเลียงใหญ่ โครงการชลประทานอุตรดิตถ์ ระยะทาง 16.27 กิโลเมตร ","6811320","07003688272700000","688272700000198"," 15 ม.ค.68"," 21 ม.ค.68"],["045735","16/01/2568",13,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","22,765.00","5101020116","3200001257","07003540037003220362","สถานีสูบน้ำด้วยไฟฟ้าพร้อมระบบส่งน้ำ บ้านวังปรากฏ หมู่ 9 ","6811320","07003688305400000","688305400000159"," 16 ม.ค.68"," 20 ม.ค.68"],["045741","16/01/2568",14,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","1,030.00","5101020116","6200001258","07003550036003210259","ปรับปรุงท่อระบายน้ำลอดคลองซอย 5 กม.1+465 ","6811320","07003680006200000","680006200000182"," 16 ม.ค.68"," 20 ม.ค.68"],["045743","16/01/2568",15,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","422.00","5101020116","3200001259","07003550088003217382","ขุดลอกตะกอนดิน ฝายน้ำริด โครงการชลประทานอุตรดิตถ์","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045749","16/01/2568",16,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","412.00","5101020116","3200001260","07003550088003217383","ขุดลอกตะกอนดินฝายป่าไร่ โครงการชลประทานอุตรดิตถ์","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045753","16/01/2568",17,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","1,823.00","5101020116","320001261","07003550088003217384","ค่าซ่อมแซมและบำรุงรักษาโครงการชลประทาน โครงการชลประทานอุตรดิตถ์","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045756","16/01/2568",18,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","551.00","5101020116","3200001262","07003550088003217388","ซ่อมแซมคลองส่งน้ำซอย 3R ฝายคลองตรอน ","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045762","16/01/2568",19,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","551.00","5101020116","3200001262","07003550088003217388","ซ่อมแซมคลองส่งน้ำซอย 3R ฝายคลองตรอน ","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045768","16/01/2568",20,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","287.00","5101020116","3200001264","07003550088003217390","ซ่อมแซมคูส่งน้ำที่ 4 ขวา คลองส่งน้ำสายใหญ่ฝายน้ำปาด","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045769","16/01/2568",21,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","151.00","5101020116","3200001265","07003550088003217393","ซ่อมแซมจุดจ่ายน้ำสายท่อ ท1-17.4 ซ. ระบบส่งน้ำโครงการช่วยเหลือผู้อพยพท้ายเขื่อน","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045773","16/01/2568",22,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","449.00","5101020116","3200001266","07003550088003217400","ซ่อมแซมท่อส่งน้ำพระราชดำริ โครงการช่วยเหลือผู้อพยพท้ายเขื่อนสิริกิติ์","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045782","16/01/2568",23,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","106.00","5101020116","3200001267","07003550088003217401","ซ่อมแซมบำรุงรักษาเครื่องกว้านบานระบาย อาคารชลประทาน ปตร กม.26 และปตร.กม.34","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045785","16/01/2568",24,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","905.00","5101020116","3200001268","07003550088003217404","ซ่อมแซมระบบส่งน้ำแก้มลิงคลองสิงห์แห่งที่ 3 (ระยะที่3)","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045791","16/01/2568",25,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","1,121.00","5101020116","3200001269","07003550088003217408","ซ่อมแซมอาคารกัดเซาะท้าย ปตร.ปากคลองส่งน้ำสายใหญ่ฝายน้ำปาด","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045795","16/01/2568",26,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","297.00","5101020116","3200001270","07003550088003217412","ซ่อมแซมอาคารป้องกันการกัดเซาะในเขตโครงการชลประทานอุตรดิตถ์ ","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045799","16/01/2568",27,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","237.00","5101020116","3200001271","07003550088003217413","ซ่อมแซมอาคารระบายน้ำ (แห่งที่7) โครงการชลประทานอุตรดิตถ์ ","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045804","16/01/2568",28,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","803.00","5101020116","3200001272","07003550088003217414","ซ่อมแซมอาคารระบายน้ำล้นอ่างเก็บน้ำห้วยปู่เจ้า","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045806","16/01/2568",29,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","362.00","5101020116","3200001273","07003550088003217415","ซ่อมแซมอาคารระบายอากาศสายท่อ ท1-17.4 ซ. ระบบส่งน้ำโครงการช่วยเหลือผู้อพยพท้ายเขื่อนสิริกิติ์ โ","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045813","16/01/2568",30,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","412.00","5101020116","3200001274","07003550088003217418","ซ่อมแซมอาคารอัดน้ำกลางคลอง น้ำริด ช่วงที่ 1 กม.2+800 ","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045817","16/01/2568",31,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","452.00","5101020116","3200001275","07003550088003217419","ซ่อมแซมอาคารอัดน้ำกลางคลอง น้ำริด ช่วงที่ 2 กม.2+000 ","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045825","16/01/2568",32,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","984.00","5101020116","3200001276","07003550088003217422","บำรุงรักษาคลองส่งน้ำ ระยะทาง 196 กิโลเมตร ","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045831","16/01/2568",33,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","522.00","5101020116","3200001277","07003550088003217425","บำรุงรักษาทางลำเลียงใหญ่ โครงการชลประทานอุตรดิตถ์ ระยะทาง 16.27 กิโลเมตร ","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045835","16/01/2568",34,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","1,131.00","5101020116","3200001278","07003550088003217428","บำรุงรักษาหัวงาน พื้นที่ 612 ไร่ โครงการชลประทานอุตรดิตถ์","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045838","16/01/2568",35,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","2,510.00","5101020116","3200001279","07003550088003220102","ซ่อมแซมอาคารกัดเซาะระบบส่งน้ำฝายห้วยรีใหญ่","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045839","16/01/2568",36,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","115.00","5101020116","3200001280","07003570001003210520","ซ่อมแซมอาคารฝ่ายช่างกล โครงการชลประทานอุตรดิต","6811320","07003688305300000","688305300000202"," 16 ม.ค.68"," 20 ม.ค.68"],["045841","16/01/2568",37,"530068100001419","โครงการชลประทานอุตรดิตถ์","เงินสมทบกองทุนเงินทดแทน","602.00","5101020116","3200001281","07003570001003210521","ซ่อมแซมที่ทำการฝ่ายส่งน้ำและบำรุงรักษาที่ 1 ","6811320","07003688305300000","688305300000202"," 16 ม.ค.68"," 20 ม.ค.68"],["045846","16/01/2568",38,"สชป(ชก)3.06/63/2567","บริษัท ศารภัทร โฮม จำกัด","ค่าซ่อมแซมและบำรุงรักษา","70,582.06","5104010107","3100049907","07003550088003217401","ซ่อมแซมบำรุงรักษาเครื่องกว้านบานระบาย อาคารชลประทาน ปตร กม.26 และปตร.กม.34","6811320","07003688272700000","688272700000198"," 16 ม.ค.68"," 20 ม.ค.68"],["045849","16/01/2568",39,"สชป(ชก)3.06/88/2567","บริษัท คลังเครื่องเขียน อภิญญา จำกัด","ค่าซ่อมแซมและบำรุงรักษา","10,891.00","5104010107","3100049919","07003570001003210520","ซ่อมแซมอาคารฝ่ายช่างกล โครงการชลประทานอุตรดิต","6811320","07003688305300000","688305300000202"," 16 ม.ค.68"," 20 ม.ค.68"],["รวม",null,null,null,null,null,"615,604.66"]]},{"name":"เบิก20-24","rows":[["รายงานผลการเบิกจ่าย บก.104/107 งบ.156 ตามรายละเอียดสำคัญประกอบ"],["ระหว่างวันที่ 20/01/2568 - 24/01/2568  ศูนย์ต้นทุน 00043 โครงการชลประทานอุตรดิตก์"],[],["เลขที่ ตส.","วันที่","ลำดับ","เลขที่รับ","ชื่อผู้เบิก","ประเภทรายจ่าย","จำนวนเงิน","บัญชีแยกประเภท","เลขที่ ขบ.","รหัสงบประมาณ","ชื่อรหัสงบประมาณ","แหล่งของเงิน","กิจกรรมหลัก","กิจกรรมย่อย","วันที่เบิก","วันที่จ่าย"],["047511","20/01/2568","1","สชป(จน)3.06/11/2568","หจก.อุทัยบริการ","พักงานระหว่างก่อสร้าง","72,983.49","1211010102","3100051922","07003540037003220362","สถานีสูบน้ำด้วยไฟฟ้าพร้อมระบบส่งน้ำ บ้านวังปรากฏ หมู่ 9 ","6811320","07003688305400000","688305400000159"," 20 ม.ค.2568"," 23 ม.ค.2568"],["048159","21/01/2568",2,"สชป(จน)3.06/326/2567","หจก.อุตรดิตถ์จันทร์พานิช ปุ๋ย ยา (2013)","ค่าซ่อมแซมและบำรุงรักษา","1,426,819.81","5104010107","3100052648","07003550088003217384","ค่าซ่อมแซมและบำรุงรักษาโครงการชลประทาน โครงการชลประทานอุตรดิต","6811320","07003688272700000","688272700000000"," 21 ม.ค.2568"," 23 ม.ค.2568"],["050130","23/01/2568",3,"ค่าบริการไฟฟ้าขัดข้อง","การไฟฟ้าส่วนภูมิภาค","ค่าจ้างเหมาบริการ-บุคคลภายนอก","1,005.92","5104010112","3100054549","07003572001002000000","ค่าตอบแทนใช้สอย (ค่าไฟฟ้าขัดข้อง)","6811210","07003688305300000","688305300000000"," 23 ม.ค.2568","รออนุมัติ"],["รวม",null,null,null,null,null,"1,500,809.22"]]},{"name":"สรุป ปี69 (กันเหลื่อมปี)","rows":[["สรุปเบิกจ่าย ปีงบประมาณ 2570 (กันเหลื่อมปี 2569)"],["หน่วยเบิกจ่ายโครงการชลประทานอุตรดิตถ์ (0700300043)"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],["ลำดับ","รายการงบประมาณ","เงินจัดสรร (บาท)","เบิกจ่ายภายในปี 2569 ยกมา","กันเหลื่อมปี (เบิกปี70)","ผูกพัน (บาท)","ผลเบิกจ่าย ปี 2570",null,"ผลเบิกจ่าย รวม (ปี 69-70)",null,"คงเหลือ"],[null,null,null,null,null,null,"ต.ค.69-ก.ย.70","%","ต.ค.67-ก.ย.69","%"],[null,"กันเหลื่อมปี 2569  หน่วยเบิกจ่ายสำนักงานจังหวัด",67710906.73,52147587.08,15563319.65,490394.6,1278387.57,8.21410597963269,53425974.65,78.9030559922026,13794537.48],[1,"โครงการชลประทานอุตรดิตถ์ (งบพัฒนาจังหวัด)",67710906.73,52147587.08,15563319.65,490394.6,1278387.57,8.21410597963269,53425974.65,78.9030559922026,13794537.48],[null,"กันเหลื่อมปี 2569 หน่วยเบิกจ่ายอุตรดิตถ์ (งบ พรบ. 69 ลงทุน)",311097017.58,185232302.38,106987065.6,96215082.3,1910118.3,1.78537310962569,206020070.28,66.2237368530931,8861865],[1,"โครงการชลประทานอุตรดิตถ์  ",192217462.08,181439797.08,10777665,5681.7,1910118.3,17.7229325647067,183349915.38,95.3867111738738,8861865.00000003],[2,"โครงการชลประทานอุตรดิตถ์  (งบกลาง ลงทุน)",0,0,0,0,0,"#DIV/0!",0,"#DIV/0!",0],[2,"โครงการส่งน้ำและบำรุงรักษาผาจุก ",118879555.5,3792505.3,96209400.6,96209400.6,0,0,22670154.9,19.0698516701638,0],[3,"โครงการก่อสร้างสำนักงานชลประทานที่ 3  (งบ พรบ.68 ลงทุน)",0,0,0,0,0,0,0,0,0],[4,"ส่วนบริหารเครื่องจักรกลที่ 2 (งบลงทุน)",0,0,0,0,0,null,0,0,0],[5,"โครงการส่งน้ำและบำรุงรักษายมน่าน (งบลงทุน)",0,0,0,0,0,null,0,0,0],[6,"โครงการส่งน้ำและบำรุงรักษายมน่าน (งบกลางลงทุน)",0,0,0,0,0,null,0,0,0],[],["หมายเหตุ *  คงเหลือ หมายถึง จำนวนเงินที่สำรองไว้ยังไม่ได้ทำรายการเบิกจ่ายหรือ ผูกผันเงินในระบบ GF (ประเภทเอกสาร PO)"],[],[],[null,null,null,null,106987065.6,96215082.3,1910118.3,null,null,null,8861865],[null,null,null,null,0,0,0,null,null,null,0]]},{"name":"เบิก2-6พ.ย.69","rows":[["ทะเบียนคุม ขบ. ปีงบประมาณ 2570  พื้นที่ : P5300  อุตรดิตถ์  ศูนย์ต้นทุน : 00043 โครงการชลประทานอุตรดิตก์"],["งบพรบ.2570"],["ลำดับ","ประเภท","เลขที่ ขบ.","วันที่ผ่านรายการ","ใบแจ้งหนี้","วันที่","PO","รายการเบิก","จำนวนเงิน","ผู้เบิก/ผู้ขาย","รหัสงบประมาณ ","ลำดับรายการ","แหล่งของเงิน","บัญชีงบประมาณ","กิจกรรมหลัก","กิจกรรมย่อย","ศูนย์ต้นทุน","พื้นที่","วันที่เบิก","วันที่เจ่าย"],["1","เงินงบประมาณ","3100006385","02/11/2569","สชป(สบ.3)/15/2569","02/11/2569","4101029637","วัสดุเชื้อเพลิงและหล่อลื่น",49981.5,"หจก.อุทัยบริการ","070035500B9003210808","320.อ.7","7011320","1208","07003708272700000","708272700000000","00043","P5300"," 2 พ.ย.69"," 4 พ.ย.69"],["2","เงินงบประมาณ","3100007490","04/11/2569","สชป(สบ.3)3.06/16/2569","04/11/2569","4101031045","วัสดุเชื้อเพลิงและหล่อลื่น",109968,"หจก.อุทัยบริการ","070035500B9003210836","320.อ.7","7011320","1208","07003708272700000","708272700000000","00043","P5300"," 4 พ.ย.69"," 9 พ.ย.69"],["3","เงินงบประมาณ","3100007493","04/11/2569","สชป(สบ.1)3.06/343/2569","04/11/2569","4101031710","วัสดุเชื้อเพลิงและหล่อลื่น",130334.4,"หจก.อุทัยบริการ","070035500B9003210445","320อ.7","7011320","1208","07003708272700000","708272700000000","00043","P5300"," 4 พ.ย.69"," 9 พ.ย.69"],["4","เงินงบประมาณ","3100007498","04/11/2569","สชป(สบ.1)3.06/342/2569","04/11/2569","4101031699","วัสดุเชื้อเพลิงและหล่อลื่น",130334.4,"หจก.อุทัยบริการ","070035500B9003210446","320อ.7","7011320","1208","07003708272700000","708272700000000","00043","P5300"," 4 พ.ย.69"," 9 พ.ย.69"],["5","เงินงบประมาณ","3100007506","04/11/2569","สชป(สบ.3)3.06/17/2569","04/11/2569","4101031056","วัสดุเชื้อเพลิงและหล่อลื่น",9961.5,"หจก.อุทัยบริการ","070035500B9003210447","320อ.7","7011320","1208","07003708272700000","708272700000000","00043","P5300"," 4 พ.ย.69"," 9 พ.ย.69"],["6","เงินงบประมาณ","3100007978","05/11/2569","51-54","05/11/2569",null,"ค่าน้ำประปา",3947.02,"การประปาส่วนภูมิภาค","07003572001002000000","300อ.97","7011240","5000","07003708305300000","708305300000000","00043","P5300"," 5 พ.ย.69","รออนุมัติ"],["7","เงินงบประมาณ","3100007983","05/11/2569","11","05/11/2569",null,"ไปรษณีย์",928,"บริษัท ไปรษณีย์ไทย จำกัด","07003572001002000000","300อ.97","7011240","5000","07003708305300000","708305300000000","00043","P5300"," 5 พ.ย.69","รออนุมัติ"],["8","เงินงบประมาณ","3100007986","05/11/2569","121-130","05/11/2569",null,"ค่าไฟฟ้า",70400.35,"การไฟฟ้าส่วนภูมิภาค","07003572001002000000","300อ.97","7011240","5000","07003708305300000","708305300000000","00043","P5300"," 5 พ.ย.69","รออนุมัติ"],["9","เงินงบประมาณ","3100007989","05/11/2569","131-142","05/11/2569",null,"ค่าโทรศัพท์",1686.86,"บริษัท โทรคมนาคมแห่งชาติ จำกัด (มหาชน)","07003572001002000000","300อ.97","7011240","5000","07003708305300000","708305300000000","00043","P5300"," 5 พ.ย.69","รออนุมัติ"],["10","เงินงบประมาณ","3100007989","05/11/2569","135-142","05/11/2569",null,"ค่าอินเทอร์เน็ต",6741,"บริษัท โทรคมนาคมแห่งชาติ จำกัด (มหาชน)","07003572001002000000","300อ.97","7011240","5000","07003708305300000","708305300000000","00043","P5300"," 5 พ.ย.69","รออนุมัติ"],["11","เงินงบประมาณ","3100008000","05/11/2569","143","05/11/2569",null,"ค่าน้ำประปา",683.73,"บริษัท ทริปเปิลที อินเทอร์เน็ต จำกัด","07003572001002000000","300อ.97","7011240","5000","07003708305300000","708305300000000","00043","P5300"," 5 พ.ย.69","รออนุมัติ"],["12","เงินงบประมาณ","3200000266","05/11/2569","55","05/11/2569",null,"ค่าน้ำประปา",148.73,"กองการประปาเทศบาลเมืองอุตรดิตถ์","07003572001002000000","300อ.97","7011240","5000","07003708305300000","708305300000000","00043","P5300"," 5 พ.ย.69","รออนุมัติ"],[null,null,null,null,null,null,null,null,515115.49],[],["งบ พรบ กันหลื่อมปี 2569"],["ลำดับ","ประเภท","เลขที่ ขบ.","วันที่ผ่านรายการ","ใบแจ้งหนี้","วันที่","PO","รายการเบิก","จำนวนเงิน","ผู้เบิก/ผู้ขาย","รหัสงบประมาณ ","ลำดับรายการ","แหล่งของเงิน","บัญชีงบประมาณ","กิจกรรมหลัก","กิจกรรมย่อย","ศูนย์ต้นทุน","พื้นที่","วันที่เบิก","วันที่เจ่าย"],["1","เงินกันเหลื่อมปี","3600005008","04/11/2569","2-15,5-7","04/11/2569",null,"ค่าแรง ค่าล่วงเวลา ต.ค.",580017.75,"โครงการชลประทานอุตรดิตถ์","07003540037003220432","5109","6911320","1208","07003698305400000","698305400000154","00043","P5300"," 4 พ.ย.69"," 5 พ.ย.69"],["2","เงินกันเหลื่อมปี","3600005009","04/11/2569","16-17,8","04/11/2569",null,"ค่าแรง ค่าล่วงเวลา ต.ค.",74799.85,"โครงการชลประทานอุตรดิตถ์","070035500B9003220121","5119","6911320","1208","07003690006200000","690006200000183","00043","P5300"," 4 พ.ย.69"," 5 พ.ย.69"],["3","เงินกันเหลื่อมปี","3600005010","04/11/2569","1","04/11/2569",null,"ค่าล่วงเวลา ต.ค.",32890,"โครงการชลประทานอุตรดิตถ์","07003540037003220432","5109","6911320","1208","07003698305400000","698305400000154","00043","P5300"," 4 พ.ย.69"," 5 พ.ย.69"],["4","เงินกันเหลื่อมปี","3600005011","04/11/2569","9","04/11/2569",null,"ค่าล่วงเวลา ต.ค.",10480,"โครงการชลประทานอุตรดิตถ์","070035500B9003220121","5119","6911320","1208","07003690006200000","690006200000183","00043","P5300"," 4 พ.ย.69"," 5 พ.ย.69"],["5","เงินกันเหลื่อมปี","3600006100","05/11/2569","20-33,11-24","05/11/2569",null,"ค่าแรงค่าล่วงเวลา ต.ค.",708912.6,"โครงการชลประทานอุตรดิตถ์","070035500B9003220121","5119","6911320","1208","07003690006200000","690006200000183","00043","P5300"," 5 พ.ย.69"," 6 พ.ย.69"],["6","เงินกันเหลื่อมปี","3600006103","05/11/2569","10","05/11/2569",null,"ค่าล่วงเวลา ต.ค.",3840,"โครงการชลประทานอุตรดิตถ์","07003540037003220432","5109","6911320","1208","07003698305400000","698305400000154","00043","P5300"," 5 พ.ย.69"," 6 พ.ย.69"],[null,null,null,null,null,null,null,null,1410940.2],["งบ พัฒนาจังหวัด กันหลื่อมปี 2569"],["ลำดับ","ประเภท","เลขที่ ขบ.","วันที่ผ่านรายการ","ใบแจ้งหนี้","วันที่","PO","รายการเบิก","จำนวนเงิน","ผู้เบิก/ผู้ขาย","รหัสงบประมาณ ","ลำดับรายการ","แหล่งของเงิน","บัญชีงบประมาณ","กิจกรรมหลัก","กิจกรรมย่อย","ศูนย์ต้นทุน","พื้นที่","วันที่เบิก","วันที่เจ่าย"],[1,"เงินกันเหลื่อมปี",null,"03/11/2569","สชป.(จน)3.06/01/179/2569 ",null,null,"ส่งเบิกค่าวัสดุน้ำมันเชื้อเพลิงและหล่อลื่น",14288.4,"บริษัทเฮอร์เบิร์น เอ็นเนอร์จี ลว.22/10/2569","70175400020003200002",null,6911320,1208,"70175690023200000",null,"00043","P5300"," 3 พ.ย.69"," - "],[2,"เงินกันเหลื่อมปี",null,"04/11/2569",19,null,null,"ส่งเบิกค่าแรง ค่าล่วงเวลา ต.ค.",3967.5,"โครงการชลประทานอุตรดิตถ์","70175400020003200006",null,6911320,1208,"70175690023200000",null,"00043","P5300"," 4 พ.ย.69"," - "],[3,"เงินกันเหลื่อมปี",null,"05/11/2569","สชป.(จน)3.06/05/05/2569  ",null,null,"ส่งเบิกค่าวัสดุก่อสร้าง 45 รายการ",100354,"บ.อมรชัยแกรนด์โฮม ","70175400020003200006",null,6911320,1208,"70175690023200000",null,"00043","P5300"," 5 พ.ย.69"," - "],[4,"เงินกันเหลื่อมปี",null,"05/11/2569","สชป.(จน)3.06/05/04/2569 ",null,null,"ส่งเบิกค่าวัสดุก่อสร้าง  (ไม้)",201030.37,"องค์การอุตสาหกรรมป่าไม้ ลว.30/09/2569","70175400020003200006",null,6911320,1208,"70175690023200000",null,"00043","P5300"," 5 พ.ย.69"," - "],[null,null,null,null,null,null,null,null,319640.27]]},{"name":"เบิก9-13พ.ย.69","rows":[["ทะเบียนคุม ขบ. ปีงบประมาณ 2569  พื้นที่ : P5300  อุตรดิตถ์  ศูนย์ต้นทุน : 00043 โครงการชลประทานอุตรดิตก์"],["งบ พรบ กันหลื่อมปี 2569"],["ลำดับ","ประเภท","เลขที่ ขบ.","ใบแจ้งหนี้","วันที่เบิก","PO","รายการเบิก","จำนวนเงิน","ผู้เบิก/ผู้ขาย","รหัสงบประมาณ ","ลำดับรายการ","แหล่งของเงิน","บัญชีงบประมาณ","กิจกรรมหลัก","กิจกรรมย่อย","ศูนย์ต้นทุน","พื้นที่","วันที่จ่าย"],["1","เงินกันเหลื่อมปี","3100010315","สชป(วศ.)3.06/05/1066/2569","11/11/2569","4101034276","วัสดุเชื้อเพลิงและหล่อลื่น",299976,"หจก.อุทัยบริการ","070035500B9003220121","5119","6911320","1208","07003690006200000","690006200000183","00043","P5300","13/11/2569"],["2","เงินกันเหลื่อมปี","3100010327","สชป(วศ.)3.06/06/505/2569","11/11/2569","4101034263","วัสดุเชื้อเพลิงและหล่อลื่น",79993.6,"หจก.อุทัยบริการ","07003540037003220432","5109","6911320","1208","07003698305400000","698305400000154","00043","P5300","13/11/2569"],[null,null,null,null,null,null,null,379969.6],[],["งบ พัฒนาจังหวัด กันหลื่อมปี 2569"],["ลำดับ","ประเภท","เลขที่ ขบ.","ใบแจ้งหนี้","วันที่ส่งเบิก","PO","รายการเบิก","จำนวนเงิน","ผู้เบิก/ผู้ขาย","รหัสงบประมาณ ","ลำดับรายการ","แหล่งของเงิน","บัญชีงบประมาณ","กิจกรรมหลัก","กิจกรรมย่อย","ศูนย์ต้นทุน","พื้นที่","วันที่เจ่าย"],[1,"เงินกันเหลื่อมปี"," -","สชป.(จน)3.06/01/186/2569 ","10/11/2569"," -","จ่ายค่าวัสดุวัสดุก่อสร้าง",18505,"หจก.อมรชัยแกรนด์โฮม  ลว.29/10/2569","70175400020003200002",null,6911320,1208,"70175690023200000",null,"00043","P5300"," -"],[null,null,null,null,null,null,null,18505]]},{"name":"เบิก16-20พ.ย.69","rows":[["ทะเบียนคุม ขบ. ปีงบประมาณ 2570  พื้นที่ : P5300  อุตรดิตถ์  ศูนย์ต้นทุน : 00043 โครงการชลประทานอุตรดิตก์"],["งบพรบ.2570"],["ลำดับ","ประเภท","เลขที่ ขบ.","วันที่ผ่านรายการ","ใบแจ้งหนี้","วันทีเบิก","PO","รายการเบิก","จำนวนเงิน","ผู้เบิก/ผู้ขาย","รหัสงบประมาณ ","ลำดับรายการ","แหล่งของเงิน","บัญชีงบประมาณ","กิจกรรมหลัก","กิจกรรมย่อย","ศูนย์ต้นทุน","พื้นที่","วันที่จ่าย"],["1","เงินงบประมาณ","3100013267","18/11/2569","สชป(สบ.1)3.06/345/2569","18/11/2569","4101038776","วัสดุก่อสร้าง",6940,"บริษัท อมรชัยแกรนด์โฮม จำกัด","070035500B9003210445","320อ.7","7011320","1208","07003708272700000","708272700000000","00043","P5300","23/11/2569"],["2","เงินงบประมาณ","3100013270","18/11/2569","สชป(สบ.1)3.06/344/2569","18/11/2569","4101038788","วัสดุก่อสร้าง",6210,"บริษัท อมรชัยแกรนด์โฮม จำกัด","070035500B9003210446","320อ.7","7011320","1208","07003708272700000","708272700000000","00043","P5300","23/11/2569"],[null,null,null,null,null,null,null,null,13150],[],["งบ พัฒนาจังหวัด กันหลื่อมปี 2569"],["ลำดับ","ประเภท","เลขที่ ขบ.","ใบแจ้งหนี้",null,"วันที่ส่งเบิก","รายการเบิก",null,"จำนวนเงิน","ผู้เบิก/ผู้ขาย","รหัสงบประมาณ ",null,"แหล่งของเงิน","บัญชีงบประมาณ","กิจกรรมหลัก","กิจกรรมย่อย","ศูนย์ต้นทุน","พื้นที่","วันที่เจ่าย"],[1,"เงินกันเหลื่อมปี"," -","สชป.(จน)3.06/05/015/2569 ",null,"20/11/2569","ส่งเบิกค่าวัสดุเชื้อเพลิงและหล่อลื่น",null,49992.15,"บริษัทเออร์เบิร์น เอนเนอจี จำกัด ","70175400020003200006",null,6911320,1208,"70175690023200000",null,"00043","P5300"," -"],[null,null,null,null,null,null,null,null,49992.15],[],["งบเงินทุนวิจัย"],["ลำดับ","ประเภท","เลขที่ ขบ.","ใบแจ้งหนี้",null,"วันที่เบิก","รายการเบิก",null,"จำนวนเงิน","ผู้เบิก/ผู้ขาย","รหัสงบประมาณ ",null,"แหล่งของเงิน","บัญชีงบประมาณ","กิจกรรมหลัก","กิจกรรมย่อย","ศูนย์ต้นทุน","พื้นที่","วันที่เจ่าย"],[1,"เงินฝากคลัง"," -"," สชป(สบ.2)3.06.03/63/2569",null,"12/11/2569","เบิกค่าวัสดุสำนักงาน 21 รายการ",null,17459,"บริษัท คลังเครื่องเขียน อภิญญา  ลว.28/10/2569","07003",null,7026000,1208,"P5300",null,"00043","P5300","17/11/2569"],[null,null,null,null,null,null,null,null,17459]]},{"name":"อุตรดิตถ์","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05",null,null,null,null,"เรียน ฝคง. (งป.งบ.3)"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043  รหัสพื้นที่ P 5300  ขอส่งสรุปยอดการเบิกจ่าย"],[" งบลงทุน แผนงานบูรณาการบริหารจัดการทรัพยากรน้ำ งบลงทุน ที่ดินและสิ่งก่อสร้าง"],["โครงการชลประทานอุตรดิตถ์ ศูนย์ต้นทุน 0700300043"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,"จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ","ข้อผูกพัน bis","คงเหลือ",null,"รหัสงบประมาณ"],[null,null,null,"ด","คืนงบประมาณ/กันเงินเหลื่อมปี","รวมตั้งแต่ต้นปี-คืนเงิน-กันเงินเหลื่อมปี","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["งบดำเนินงาน",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"งบดำเนินงาน"],[],["07003572001002000000","70112xx","000",null,0,50000,null,4834.26,null,45165.74,"0700300043","07003708305300000",5000,9.66852,23450,21715.74,"ค่าตอบแทนใช้สอยและวัสดุ","07003572001002000000"],["07003572001002000000","70112xx",null,null,null,26096.23,null,null,null,26096.23,"0700300043","07003708305300000",5000,0,null,null,"ค่าพรบ.รถยนต์","07003572001002000000"],["07003572001002000000",7011220,"000",null,null,124995,null,null,124995,0,"0700300043","07003708305300000",5000,0,null,null,"ค่าจ้างเหมายามรักษาความปลอดภัย","07003572001002000000"],["รวม",null,null,null,0,201091.23,0,4834.26,124995,71261.97,null,null,null,2.40401334260077,"#REF!","#REF!",null,"รวม",263573.67,0,4834.26,125695,133044.41],["ค่าสาธารณูปโภค"],["07003572001002000000",7011240,"000",null,null,101971.79,0,101971.79,null,0,"0700300043","07003708305300000",5000,100,null,null,"ค่าสาธารณูปโภค เดือน สิงหาคม 2569","07003572001002000000"],["07003572001002000000",7011240,"000",null,null,84535.69,null,84535.69,null,0,"0700300043","07003708305300000",5000,100,null,null,"ค่าสาธารณูปโภค เดือน กันยายน 2569","07003572001002000000"],["รวม",null,null,null,0,186507.48,0,186507.48,0,0,null,null,null,100,"#REF!","#REF!",null,"รวม",528568.42,0,528568.42,0,0],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,null,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,null,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,null,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,null,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,null,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,null,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,null,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,null,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,0,0,null,null,null,"#DIV/0!",1879000,-1879000,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,0,0,null,null,null,"#DIV/0!",1879000,-1879000,null,"07003572001002000000"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,null,null,"07003572001002000000"],["รวม",null,null,null,0,0,0,0,0,0,null,null,null,"#DIV/0!","#REF!","#REF!",null,"รวม",0,0,0,0,0],["รวมทั้งสิ้น",null,null,null,0,387598.71,0,191341.74,124995,71261.97,null,null,null,49.3659382922095,"#REF!","#REF!",null,"รวม",792142.09,0,533402.68,125695,133044.41],["งบรายจ่ายอื่น",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"งบรายจ่ายอื่น"],["07003550060005000007",7011500,null,null,null,43400,null,null,null,43400,"0700300043","07003708305500000",5000,0,null,null,"ค่าใช้จ่ายในการพัฒนาองค์กรผู้ใช้น้ำชลประทานในพื้นที่โครงการอันเนื่องมาจากพระราชดำริ","07003572001002000000","#REF!","#REF!","#REF!"],["รวมทั้งสิ้น",null,null,null,null,43400,0,0,0,43400,null,null,null,0,"#REF!","#REF!",null,"รวม"],["งบกลาง ลงทุน",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"งบกลาง ลงทุน"],[],[],["รวม",null,null,null,0,0,0,0,0,0,null,null,null,0,0,0,null,"รวม"],["งบลงทุน พรบ.70",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"งบลงทุน พรบ.68"],["งานปรับปรง/ฝาย/สถานีสูบน้ำ",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"งานปรับปรง/ฝาย/สถานีสูบน้ำ"],["07003540037003220138",7011320,null,"ด",null,99313400,null,null,0,99313400,"0700300043","07003700006900000",1208,0,null,99313400,"สถานีสูบน้ำด้วยไฟฟ้าพร้อมระบบส่งน้ำบ้านวังโป่ง โครงการชลประทานอุตรดิตถ์ ตำบลผักขวง อำเภอทองแสนขัน จังหวัดอุตรดิตถ์","07003540037003220362"],["070035500B9003210062",7011320,null,"ด",null,8750000,null,null,0,8750000,"0700300043","07003700006200000",1208,0,null,8750000,"ปรับปรุงระบบส่งน้ำฝายห้วยหินแดง (โครงการแก้ไขปัญหาและบรรเทาอุทกภัยลุ่มน้ำห้วยขุนฝางอันเนื่องมาจากพระราชดำริ) โครงการชลประทานอุตรดิตถ์ ตำบลขุนฝาง  อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์","07003540037003220362"],["รวม",null,null,null,0,108063400,0,0,0,108063400,null,null,null,0,0,108063400,null,"รวม"],["งานซ่อมแซมและบำรุงรักษา",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"งานซ่อมแซมและบำรุงรักษา"],["070035500B9003210445",7011320,null,"ด",null,878000,6940,137274.4,0,740725.6,"0700300043","07003708272700000",1208,15.6348974943052,null,740725.6,"ขุดลอกตะกอนดินคลองส่งน้ำสายใหญ่ น้ำริด ช่วง 1 (ฝายน้ำริด) ระยะ 2 โครงการชลประทานอุตรดิตถ์ ตำบลบ้านด่านนาขาม  อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์","07003550088003217382"],["070035500B9003210446",7011320,null,"ด",null,1219000,6210,136544.4,0,1082455.6,"0700300043","07003708272700000",1208,11.2013453650533,null,1082455.6,"ขุดลอกตะกอนดินคลองส่งน้ำสายใหญ่ น้ำริด ช่วง 2 (ฝายป่าไร่)โครงการชลประทานอุตรดิตถ์ ตำบลน้ำริด  อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์","07003550088003217383"],["070035500B9003210447",7011320,null,"ด",null,429000,null,9961.5,0,419038.5,"0700300043","07003708272700000",1208,2.32202797202797,null,419038.5,"ขุดลอกตะกอนดินและกำจัดวัชพืช คลองส่งน้ำสายใหญ่ ฝายคลองตรอน โครงการชลประทานอุตรดิตถ์ ตำบลน้ำไคร้ อำเภอน้ำปาด จังหวัดอุตรดิตถ์","07003550088003217384"],["070035500B9003210761",7011320,null,"ด",null,7670000,null,null,47447,7622553,"0700300043","07003708272700000",1208,0,null,7622553,"ซ่อมแซมและบำรุงรักษาโครงการชลประทาน โครงการชลประทานอุตรดิตถ์ ตำบลงิ้วงาม อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์","07003550088003217388"],["070035500B9003210808",7011320,null,"ด",null,1063000,null,49981.5,0,1013018.5,"0700300043","07003708272700000",1208,4.7019285042333,null,1013018.5,"ซ่อมแซมคูส่งน้ำ 08 คลองซอย 7 ขวา ฝายคลองตรอน โครงการชลประทานอุตรดิตถ์ ตำบลบ่อทอง อำเภอทองแสนขัน จังหวัดอุตรดิตถ์","07003550088003217388"],["070035500B9003210809",7011320,null,"ด",null,966000,null,null,0,966000,"0700300043","07003708272700000",1208,0,null,966000,"ซ่อมแซมคูส่งน้ำที่ 8ซ คลองส่งน้ำสายใหญ่ฝายน้ำปาด โครงการชลประทานอุตรดิตถ์ ตำบลฟากท่า อำเภอฟากท่า จังหวัดอุตรดิตถ์","07003550088003217388"],["070035500B9003210823",7011320,null,"ด",null,646000,null,null,null,646000,"0700300043","07003708272700000",1208,0,"ซ่อมแซมบำรุงรักษาเครื่องกว้านบานระบายอาคารชลประทาน ในเขตพื้นที่ฝ่าย",null,"ซ่อมแซมเครื่องกว้านบานระบายอาคารชลประทาน ในเขตพื้นที่ ฝ่ายส่งน้ำและบำรุงรักษาที่ 1 โครงการชลประทานอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210826",7011320,null,"ด",null,1000000,null,null,0,1000000,"0700300043","07003708272700000",1208,0,null,1000000,"ซ่อมแซมบำรุงรักษาระบบชลประทาน ตามข้อเสนอของเกษตรกรผู้ใช้น้ำชลประทาน โครงการชลประทานอุตรดิตถ์ ตำบลงิ้วงาม อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์","07003550088003217389"],["070035500B9003210836",7011320,null,"ด",null,1640000,null,109968,0,1530032,"0700300043","07003708272700000",1208,6.70536585365854,null,1530032,"ซ่อมแซมอาคารท่อลอดคลองซอย 8 ขวา ฝายคลองตรอน โครงการชลประทานอุตรดิตถ์ ตำบลบ่อทอง อำเภอทองแสนขัน จังหวัดอุตรดิตถ์","07003550088003217390"],["070035500B9003210849",7011320,null,"ด",null,2201000,null,null,0,2201000,"0700300043","07003708272700000",1208,0,null,2201000,"ซ่อมแซมอาคารป้องกันตลิ่งฝายห้วยรีใหญ่ โครงการชลประทานอุตรดิตถ์ ตำบลน้ำหมัน อำเภอท่าปลา จังหวัดอุตรดิตถ์","07003550088003217393"],["070035500B9003212829",7011320,null,"ด",null,572000,null,null,0,572000,"0700300043","07003708272700000",1208,0,null,572000,"บริหารการส่งน้ำ โครงการชลประทานอุตรดิตถ์ พื้นที่ชลประทาน 25,790 ไร่  ตำบลงิ้วงาม อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์","07003550088003217400"],["070035500B9003212843",7011320,null,"ด",null,1330000,null,null,42198,1287802,"0700300043","07003708272700000",1208,0,null,1287802,"บำรุงรักษาคลองส่งน้ำ ระยะทาง 196 กิโลเมตร โครงการชลประทานอุตรดิตถ์ ตำบลงิ้วงาม อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์","07003550088003217401"],["070035500B9003212848",7011320,null,"ด",null,1388700,null,null,40938,1347762,"0700300043","07003708272700000",1208,0,null,1347762,"บำรุงรักษาหัวงาน พื้นที่ 612 ไร่ โครงการชลประทานอุตรดิตถ์ จังหวัดอุตรดิตถ์","07003550088003217402"],["070035500B9003212857",7011320,null,"ด",null,2120000,null,null,49964,2070036,"0700300043","07003708272700000",1208,0,null,2070036,"บำรุงรักษาทางลำเลียงใหญ่ โครงการชลประทานอุตรดิตถ์ ระยะทาง 16.27 กิโลเมตร ตำบลงิ้วงาม อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์","07003550088003217404"],["รวม",null,null,null,0,23122700,13150,443729.8,180547,22498423.2,null,null,null,1.9190224325014,0,237979223.2,null,"รวม"],["รวมงบลงทุน พรบ.2569",null,null,null,0,131186100,13150,443729.8,180547,130561823.2,null,null,null,0.338244524381775,"#REF!","#REF!",null,"รวมงบลงทุน"],["ค่าซ่อมแซมโครงการเนื่องจากอุทกภัย"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!",null,0],["รวม",null,null,null,0,0,0,0,0,0,null,null,null,"#DIV/0!","#REF!","#REF!",null,"รวม"],["รวมงบลงทุน",null,null,null,0,131186100,13150,443729.8,180547,130561823.2,null,null,null,0.338244524381775,"#REF!","#REF!",null,"รวมงบลงทุน"],["รวมทั้งสิ้น",null,null,null,0,131617098.71,13150,635071.54,305542,130676485.17,null,null,null,0.482514465236232,"#REF!","#REF!",null,"รวมทั้งสิ้น"],[],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"ผู้จัดทำ   นางสาวดวงดาว  แป้นดี"],["โทร.  055-428285 , 092 2818074",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"โทร.  055-428285 , 092 2818074"],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,null,null,null,null,"e-mail -  financial.06@gmail.com"],[null,null,null,null,null,null,515115.49],[null,null,null,null,null,null,-501965.49]]},{"name":"กันเหลื่อมปี69อุตรดิตถ์","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043   ขอส่งสรุปยอดการเบิกจ่าย"],["งบพัฒนาจังหวัด งบดำเนินงาน จังหวัดอุตรดิตถ์ 2570 (กันเหลื่อมปี 2569)"],["โครงการชลประทานอุตรดิตถ์ ศูนย์ต้นทุน 0700300043"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],[],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,null,null,null,"จำนวนเงินเบิก",null,null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ","จองเงินงบประมาณ"],[null,null,null,"ด","งบประมาณปี 69","คืนงบประมาณ/พับ","กันเหลื่อมปียกมา ปี68(CK)","กันเหลื่อมปียกมา ปี68(PO)","รวมตั้งแต่ต้นปี","เบิกสะสมยกมา","เบิกงวดนี้","รวมตั้งแต่ต้นปี",null,null,null,null,null,null,"พด.01","ค่าจ้าง"," พ.ค.68"," พ.ค.68","คงเหลือ"],["งบพัฒนาจังหวัด (กันแหลื่อมปี)"],["70175400020003220001",6911320,null,"ด",13000000,104878.65,801444.85,0,12895121.35,12093676.5,801444.85,12895121.35,0,0,"0700300043","70175690023200000",1208,100,0,null,null,null,0,"ก่อสร้างระบบกระจายน้ำ อ่างเก็บน้ำห้วยน้ำรี อันเนื่องมาจากพระราชดำริ ระยะที่ 3 บ้านวังแดง หมู่ที่ 10 ตำบลหาดงิ้ว อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์ "],["70175400020003220002",6911320,null,"ด",23000000,47801.6699999981,51210,0,22952198.33,22900988.33,51210,22952198.33,0,0,"0700300043","70175690023200000",1208,100,0,null,null,null,0,"ก่อสร้างท่อส่งน้ำและอาคารประกอบระบบส่งน้ำอ่างเก็บน้ำห้วยน้ำรี อันเนื่องมาจากพระราชดำริ(สาย 1L-MP) หมู่ที่ 3 บ้านดงงาม ตำบลจริม อำเภอท่าปลา จังหวัดอุตรดิตถ์"],["70175400020003220004",6911320,null,"ด",17200000,10512.9499999993,41562.8,0,17189487.05,17147924.25,41562.8,17189487.05,0,0,"0700300043","70175690023200000",1208,100,0,null,null,null,0,"ก่อสร้างท่อส่งน้ำและอาคารประกอบระบบส่งน้ำอ่างเก็บน้ำห้วยน้ำรี อันเนื่องมาจากพระราชดำริ หมู่ที่ 3 บ้านดงงาม ตำบลจริม อำเภอท่าปลา จังหวัดอุตรดิตถ์"],["70175400020003220006",6911320,null,"ด",13866400,0,13861402,null,13866400,4998,351376.52,356374.52,0,13510025.48,"0700300043","70175690023200000",1208,2.57005798188427,null,null,null,null,null,"ก่อสร้างท่อส่งน้ำและอาคารประกอบระบบส่งน้ำอ่างเก็บน้ำห้วยน้ำรี อันเนื่องมาจากพระราชดำริ สาย 1L-MP ระยะ 2 หมู่ที่ 3 บ้านดงงาม ตำบลจริม อำเภอท่าปลา จังหวัดอุตรดิตถ์"],["70175400020003210002",6911320,null,"ด",807700,0,807700,null,807700,0,32793.4,32793.4,490394.6,284512,"0700300043","70175690023200000",1208,4.06009657050885,null,null,null,null,null,"ก่อสร้างท่อส่งน้ำและอาคารประกอบระบบส่งน้ำอ่างเก็บน้ำห้วยน้ำรี (ระยะที่ 2) บ้านดงงาม หมู่ที่ 3"],["รวม",null,null,null,67874100,163193.269999998,15563319.65,0,67710906.73,52147587.08,1278387.57,53425974.65,490394.6,13794537.48,null,null,null,78.9030559922026,0,null,null,null,0],["งบพรบ.69 ลงทุน (กันเหลื่อมปี)"],["07003572001002000000",6911200,"000","จ",499980,0,0,41665,499980,458315,41665,499980,null,0,"0700300043","07003688305300000",1208,100,0,null,null,null,0,"ค่าจ้างเหมายามรักษาความปลอดภัย"],["07003540037003220432",6911320,154,"ด",97560000,69628.950000003,4746000,null,97490371.05,92744371.05,699301.35,93443672.4,5681.7,4041016.95000001,"0700300043","07003698305400000",1208,95.84912991261,null,null,null,null,null,"สถานีสูบน้ำด้วยไฟฟ้าพร้อมระบบส่งน้ำบ้านปากสิงห์ ตำบลแสนตอ อำเภอเมือง จังหวัดอุตรดิตถ์"],["070035500B9003220121",6911320,183,"ด",94575000,347888.970000029,5990000,null,94227111.03,88237111.03,1169151.95,89406262.98,null,4820848.05,"0700300043","07003690006200000",1208,94.8837993680342,null,null,null,null,null,"ปรับปรุงระบบท่อส่งน้ำโครงการช่วยเหลือผู้อพยพท้ายเขื่อนสิริกิติ์ (ระยะ4) โครงการช่วยเหลือผู้อพยพท้ายเขื่อนสิริกิติ์ ตำบลร่วมจิต อำเภอท่าปลา จังหวัดอุตรดิตถ์"],[],["รวม",null,null,null,192634980,417517.920000032,10736000,41665,192217462.08,181439797.08,1910118.3,183349915.38,5681.7,8861865,null,null,null,95.3867111738738,"#REF!",null,null,null,0],["งบกลาง ลงทุน (กันเหลื่อมปี)"],["90909610012000001494",null,null,"ด",null,null,null,null,null,null,null,0,0,0,"0700300043","90909000000000000",1208,"#DIV/0!",null,null,null,null,0,"ขุดลอกตะกอนดินคลองส่งน้ำสายใหญ่ น้ำริด ช่วงที่ 1 โครงการชลประทานอุตรดิตถ์ ตำบลบ้านด่านนาขาม อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["90909610012000002174",null,null,"ด",null,null,null,null,null,null,null,0,0,0,"0700300043","90909000000000000",1208,"#DIV/0!",null,8728.7,null,null,-8728.7,"งานซ่อมแซมอุปกรณ์ควบคุมการระบายน้ำ โครงการอ่างเก็บน้ำคลองตรอน ตำบลน้ำไคร้ อำเภอน้ำปาด จังหวัดอุตรดิตถ์"],[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0],["รวม",null,null,null,0,0,0,0,0,0,null,0,0,0,null,null,null,"#DIV/0!",0,null,null,null,-8728.7],["รวมทั้งสิ้น",null,null,null,260509080,580711.190000029,26299319.65,41665,259928368.81,233587384.16,3188505.87,236775890.03,496076.3,22656402.48,null,null,null,91.0927464801182],[],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0,0,96209400.6],["โทร.  055-428285","Fax.  055-428285",null,null,null,null,null,null,null,null,null,null,null,"     ลงชื่อ…………………………………..................."],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,null,null,null,null,"(นางสาวดวงดาว แป้นดี)"],[null,null,null,null,null,null,null,null,null,null,null,null,null,null,"      งบ.คป.อุตรดิตถ์"],[null,null,null,null,null,null,null,null,null,null,1228395.42],[null,null,null,null,null,null,null,null,null,null,49992.1499999999,null,null,null,null,null,null,null,null,null,null,null,null,"ก่อสร้างท่อส่งน้ำและอาคารประกอบระบบส่งน้ำอ่างเก็บน้ำห้วยน้ำรี (ระยะที่ 2) บ้านดงงาม หมู่ที่ 3"],[null,null,null,null,null,null,null,null,null,null,1910118.3],[null,null,null,null,null,null,null,null,null,null,0]]},{"name":"เงินทุนหมุนเวียน","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043  รหัสพื้นที่ P 5300  ขอส่งสรุปยอดการเบิกจ่าย"],["เงินทุนหมุนเวียนเพื่อการชลประทานประจำปีงบประมาณ 2568 (รหัสเงินฝากคลัง 10966)"],["โครงการชลประทานอุตรดิตถ์ ศูนย์ต้นทุน 0700300043"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,"จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","คืนเงิน","รวมตั้งแต่ต้นปี","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["เงินทุนหมุนเวียน"],["07003",null,null,"ด",null,229440,null,19120,null,210320,"0700300043","P5300",null,8.33333333333333,"ค่าตอบแทนพนักงานเงินทุน ตค.69-กย.70"],["07003",null,null,"ด",null,10500,null,875,null,9625,"0700300043","P5300",null,8.33333333333333,"ประกันสังคม ส่วนของนายจ้าง"],["07003",null,null,"ด",null,null,null,null,null,0,"0700300043","P5300",null,"#DIV/0!","กองทุนเงินทดแทน"],["07003",null,null,"ด",null,30000,null,null,null,30000,"0700300043","P5300",null,0,"ค่าตอบแทนใช้สอยและวัสดุ"],["07003",null,null,"ด",null,13600,null,null,null,13600,"0700300043","P5300",null,0,"ค่าตรวจวัดคุณภาพน้ำ"],["07003",null,null,"ด",0,86400,null,7200,null,79200,"0700300043","P5300",null,8.33333333333333,"ค่าตอบแทนอาสาสมัคร"],["07003",null,null,"ด",0,46800,null,null,null,46800,"0700300043","P5300",null,0,"ค่าเช่าเครื่องถ่ายเอกสาร"],["07003",null,null,"ด",0,169500,null,null,null,169500,"0700300043","P5300",null,0,"จ้างเหมาพนักงานเครื่องจักรกลขนาดหนัก"],["07003",null,null,"ด",0,170000,null,null,null,170000,"0700300043","P5300",null,0,"เครื่องสูบน้ำ"],["รวม",null,null,null,0,756240,0,27195,0,729045,null,null,null,3.59608060933037],[],[],[null,null,null,null,null,null,null,null,null,1691220],[null,null,null,null,null,null,null,null,null,1691220],[null,null,null,null,null,null,null,null,null,0]]},{"name":"งบพัฒนาจังหวัดอุตรดิตถ์ปี70","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043   ขอส่งสรุปยอดการเบิกจ่าย"],["งบพัฒนาจังหวัด จังหวัดอุตรดิตถ์ 2570"],["โครงการชลประทานอุตรดิตถ์ ศูนย์ต้นทุน 0700300043 (หน่วยเบิกจ่ายสำนักงานจังหวัดอุตรดิตถ์)"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],[],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย",null,"เงินประจำงวด","เงินประจำงวด",null,null,"จำนวนเงินเบิก","จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ","จองเงินงบประมาณ",null,null,"รายละเอียดค่าล่วงเวลา"],[null,null,null,null,"งบประมาณปี 67","คืนงบประมาณ/กันเงินเหลื่อมปี","รวมตั้งแต่ต้นปี-คืนเงิน-กันเงินเหลื่อมปี","รวมตั้งแต่ต้นปี-คืนเงิน-กันเงินเหลื่อมปี","เบิกสะสมยกมา","เบิกงวดนี้","รวมตั้งแต่ต้นปี",null,null,null,null,null,null,"แรง","ล่วงเวลา","คงเหลือ"],["งบพัฒนาจังหวัด"],[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"#DIV/0!",272485.05,null,-272485.05],[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"#DIV/0!",272485.05,null,-272485.05],[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"#DIV/0!",272485.05,null,-272485.05],[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"#DIV/0!",272485.05,null,-272485.05],[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"#DIV/0!",272485.05,null,-272485.05],["รวม",null,null,null,0,0,0,0,0,0,0,0,0,null,null,null,"#DIV/0!","#DIV/0!",null,"#DIV/0!"],[],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี"],["โทร.  055-428285","Fax.  055-428285",null,null,null,null,null,null,null,null,null,null,"     ลงชื่อ…………………………………..................."],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,null,null,null,"(นางสาวดวงดาว แป้นดี)"],[null,null,null,null,null,null,null,null,null,null,null,null,null,"      งบ.คป.อุตรดิตถ์"]]},{"name":"เงินทุนวิจัย","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043  รหัสพื้นที่ P 5300  ขอส่งสรุปยอดการเบิกจ่าย"],["แผนงานเสริมสร้างความความเข้มแข็งการบริหารจัดการแผนงานและโครงการด้านวิทยาศาสตร์ วิจัยและนวัตกรรม (ววน.) (รหัสเงินฝากคลัง 10789)"],["โครงการชลประทานอุตรดิตถ์ ศูนย์ต้นทุน 0700300043"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,"จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","คืนเงิน","รวมตั้งแต่ต้นปี","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["เงินทุนวิจัย"],["07003",6926000,null,"ด",0,4156000,17459,491010,0,3664990,"0700300043","P5300","0200",11.8144850818094,"การศึกษาแนวทางต้นแบบคลองชลประทานคาร์บอนต่ำเพื่อลดผลกระทบต่อสิ่งแวดล้อม"],["รวม",null,null,null,0,4156000,17459,491010,0,3664990,null,null,null,11.8144850818094]]},{"name":"เงินกองทุนจัดรูปที่ดิน (สจจ.4)","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043  รหัสพื้นที่ P 5300  ขอส่งสรุปยอดการเบิกจ่าย"],["เงินทุนหมุนเวียนเพื่อการชลประทานประจำปีงบประมาณ 69"],["สำนักงานจัดรูปที่ดินและจัดระบบน้ำเพื่อเกษตรกรรม ที่ 4 รหัส 10983  ศูนย์ต้นทุน 0700300319"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,"จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","งวดนี้","รวมตั้งแต่ต้นปี","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["เงินกองทุนจัดรูปที่ดิน"],["07003",6726000,null,"ด",0,null,0,null,0,0,"0700300319","P5300",null,"#DIV/0!","ปรับปรุงจัดระบบน้ำฝายคลองตรอน ส่วนที่ 7"],[],["รวม",null,null,null,0,0,0,0,0,0,null,null,null,"#DIV/0!"]]},{"name":"คบ.ผาจุก","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043   ขอส่งสรุปยอดการเบิกจ่าย"],[" งบลงทุน แผนงานบูรณาการบริหารจัดการทรัพยากรน้ำ งบลงทุน ที่ดินและสิ่งก่อสร้าง"],["โครงการส่งน้ำและบำรุงรักษาผาจุก ศูนย์ต้นทุน 0700300731"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],[],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,"จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","คืนงบประมาณ","รวมตั้งแต่ต้นปี","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["งบดำเนินงาน"],["07003572001002000000","70112xx","000",null,0,50000,null,0,700,49300,"0700300731","07003708305300000",5000,0,"ค่าตอบแทนใช้สอยและวัสดุ"],["07003572001002000000","70112xx","000",null,null,12482.44,null,null,null,12482.44,"0700300731","07003708305300000",5000,0,"ค่าพรบ.รถยนต์"],[],["รวม",null,null,null,0,62482.44,0,0,700,61782.44,null,null,null,0],["ค่าสาธารณูปโภค"],["07003572001002000000",7011240,"000",null,null,284352.16,0,284352.16,null,0,"0700300731","07003708305300000",5000,100,"ค่าสาธารณูปโภค เดือน สิงหาคม 2569"],["07003572001002000000",7011240,"000",null,null,57708.78,null,57708.78,null,0,"0700300043","07003708305300000",5000,100,"ค่าสาธารณูปโภค เดือน กันยายน 2569",null,null,"07003572001002000000"],["รวม",null,null,null,0,342060.94,0,342060.94,0,0,null,null,null,100],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,"0700300731",null,5000,"#DIV/0!"],["รวม",null,null,null,0,0,0,0,0,0,null,null,null,"#DIV/0!"],["รวมทั้งสิ้น",null,null,null,0,404543.38,0,342060.94,700,61782.44,null,null,null,84.5548232676555],["งบรายจ่ายอื่น"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,null,null,null,"#DIV/0!"],[null,null,null,null,0,null,null,null,0,0,null,null,null,"#DIV/0!",null,0,null,null,null,null,null,null,null,0],["รวม",null,null,null,0,0,0,0,0,0,null,null,null,"#DIV/0!"],["งบกลาง"],[null,null,null,null,null,null,null,null,null,0,null,null,1208,"#DIV/0!"],[null,null,null,null,null,null,null,null,null,0,null,null,1208,"#DIV/0!"],["รวม",null,null,null,0,0,0,0,0,0,null,null,null,"#DIV/0!"],["งบลงทุน"],["งานปรับปรง/ฝาย/สถานีสูบน้ำ"],["07003570001003210056",7011320,null,"ด",null,1920000,null,170200.4,281180,1468619.6,"0700300731","07003708305300000",1208,8.86460416666667,"โรงจอดรถยนต์ ที่ทำการโครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลบ้านด่าน อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003220586",7011320,null,"ด",null,13342200,null,null,624640,12717560,"0700300043","07003708272700000",1208,0,"สะพานรถยนต์ กม.7+770 ของคลองระบายน้ำ DL8 ตำบลหาดกรวด อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์ "],["รวม",null,null,null,0,15262200,0,170200.4,905820,14186179.6,null,null,null,1.11517605587661],["งานซ่อมแซมและบำรุงรักษา"],["070035500B9003210762",7011320,null,"ด",null,931000,null,124580.4,81130,725289.6,"0700300731","07003708272700000",1208,13.3813533834586,"ซ่อมแซมและบำรุงรักษาโครงการชลประทาน โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลบ้านด่าน อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210771",7011320,null,"ด",null,1907000,null,487069.1,0,1419930.9,"0700300731","07003708272700000",1208,25.5411169375983,"ซ่อมแซม ท่อลอดคลองส่งน้ำสายใหญ่ฝั่งซ้าย LMC กม.3+320 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลผาจุก  อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210772",7011320,null,"ด",null,2384000,null,532864.2,0,1851135.8,"0700300731","07003708272700000",1208,22.3516862416107,"ซ่อมแซม ท่อลอดคลองส่งน้ำสายใหญ่ฝั่งซ้าย LMC กม.4+108 (ลำห้วยตะคุ๊) โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลผาจุก  อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210773",7011320,null,"ด",null,1909000,null,0,222927,1686073,"0700300731","07003708272700000",1208,0,"ซ่อมแซม ท่อส่งน้ำ T.O.L. , T.O.R. ขนาด ? 0.30 ม.คลองส่งน้ำสายใหญ่ฝั่งซ้าย LMC กม.5+600 "],["070035500B9003210774",7011320,null,"ด",null,1906000,null,218203.55,76100,1611696.45,"0700300731","07003708272700000",1208,11.4482450157398,"ซ่อมแซม ปตร.กลางคลองส่งน้ำสายใหญ่ฝั่งซ้าย LMC กม.10+400 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลคุ้งตะเภา อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210775",7011320,null,"ด",null,1906000,null,202175.5,295200,1408624.5,"0700300731","07003708272700000",1208,10.6073189926548,"ซ่อมแซม ปตร.กลางคลองส่งน้ำสายใหญ่ฝั่งซ้าย LMC กม.27+750 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลวังแดง อำเภอตรอน จังหวัดอุตรดิตถ์"],["070035500B9003210776",7011320,null,"ด",null,1907000,null,636673.8,6721,1263605.2,"0700300731","07003708272700000",1208,33.38614577871,"ซ่อมแซม ปตร.คลองส่งน้ำสายใหญ่ฝั่งซ้าย LMC กม.0+116.650 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลบ้านด่าน อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210778",7011320,null,"ด",null,1908000,null,308558.9,392750,1206691.1,"0700300731","07003708272700000",1208,16.1718501048218,"ซ่อมแซม ประตูระบายน้ำบึงกะโล่ ขนาด 6-3.00x4.00 ม. กม.0+000 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลหาดกรวด อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210816",7011320,null,"ด",null,1910000,null,430283.2,0,1479716.8,"0700300731","07003708272700000",1208,22.5279162303665,"ซ่อมแซมท่อรับน้ำป่า กม.7+150 (ระยะที่2) โครงการน้ำริดช่วง 2 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลท่าเสา อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210817",7011320,null,"ด",null,1940000,null,89775,498115,1352110,"0700300731","07003708272700000",1208,4.62757731958763,"ซ่อมแซมท่อรับน้ำป่า คลองพระสวัสดิ์ ฝั่งขวา กม.1+600 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลข่อยสูง อำเภอตรอน จังหวัดอุตรดิตถ์"],["070035500B9003210818",7011320,null,"ด",null,1940000,null,99984,498115,1341901,"0700300731","07003708272700000",1208,5.15381443298969,"ซ่อมแซมท่อรับน้ำป่า คลองพระสวัสดิ์ ฝั่งขวา กม.3+650 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลข่อยสูง อำเภอตรอน จังหวัดอุตรดิตถ์"],["070035500B9003210819",7011320,null,"ด",null,1940000,195919,352834,498115,1089051,"0700300731","07003708272700000",1208,18.1873195876289,"ซ่อมแซมท่อรับน้ำป่าปลายคลองระบาย 3 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำไผ่ล้อม อำเภอลับแล จังหวัดอุตรดิตถ์"],["070035500B9003210827",7011320,null,"ด",null,1000000,1000000,1000000,0,0,"0700300731","07003708272700000",1208,100,"ซ่อมแซมบำรุงรักษาระบบชลประทาน ตามข้อเสนอของเกษตรกรผู้ใช้น้ำชลประทาน โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลบ้านด่าน อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210846",7011320,null,"ด",null,2870000,null,146962.5,511232,2211805.5,"0700300731","07003708272700000",1208,5.12064459930314,"ซ่อมแซมอาคารป้องกันการกัดเซาะฝั่งขวา ด้านท้ายเขื่อนทดน้ำผาจุก โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลผาจุก  อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210847",7011320,null,"ด",null,2860000,null,233031.15,419735,2207233.85,"0700300731","07003708272700000",1208,8.14794230769231,"ซ่อมแซมอาคารป้องกันการกัดเซาะฝั่งซ้าย ด้านท้ายเขื่อนทดน้ำผาจุก โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลบ้านด่าน อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210850",7011320,null,"ด",null,1430000,7023.48,114305.93,125153,1190541.07,"0700300731","07003708272700000",1208,7.99342167832168,"ซ่อมแซมอาคารรับน้ำป่า กม.7+400 โครงการน้ำริดช่วง 2 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลท่าอิฐ อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210851",7011320,null,"ด",null,1430000,null,306387.25,387318,736294.75,"0700300731","07003708272700000",1208,21.4256818181818,"ซ่อมแซมอาคารรับน้ำป่า กม.8+100 โครงการน้ำริดช่วง 2 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลท่าเสา อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210852",7011320,null,"ด",null,1430000,null,113105.25,207432,1109462.75,"0700300731","07003708272700000",1208,7.90945804195804,"ซ่อมแซมอาคารรับน้ำป่า กม.8+150 โครงการน้ำริดช่วง 2 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลท่าเสา อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003210853",7011320,null,"ด",null,1430000,196432,334671.75,399373,695955.25,"0700300731","07003708272700000",1208,23.4036188811189,"ซ่อมแซมอาคารรับน้ำป่า กม.8+250 โครงการน้ำริดช่วง 2 โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลท่าเสา อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003212497",7011320,null,"ด",null,1000000,132300,132300,null,867700,"0700300731","07003708272700000",1208,13.23,"บริหารการส่งน้ำ โครงการส่งน้ำและบำรุงรักษาผาจุก พื้นที่ชลประทาน 274,000 ไร่ ตำบลบ้านด่าน อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003212645",7011320,null,"ด",null,1160000,null,282148,0,877852,"0700300731","07003708272700000",1208,24.3231034482759,"บำรุงรักษาคลองส่งน้ำสายใหญ่ ระยะทาง 77 กิโลเมตร โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลบ้านเกาะ อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003212672",7011320,null,"ด",null,8000000,null,130500,1049866,6819634,"0700300731","07003708272700000",1208,1.63125,"บำรุงรักษาทางลำเลียงใหญ่ ระยะทาง 51.450 กิโลเมตร โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลผาจุก  อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["070035500B9003212705",7011320,null,"ด",null,3135000,119900,531889.7,0,2603110.3,"0700300731","07003708272700000",1208,16.9661786283892,"บำรุงรักษาหัวงาน พื้นที่ 1,383 ไร่ โครงการส่งน้ำและบำรุงรักษาผาจุก ตำบลบ้านด่าน อำเภอเมืองอุตรดิตถ์ จังหวัดอุตรดิตถ์"],["รวม",null,null,null,0,48233000,1651574.48,6808303.18,5669282,35755414.82,null,null,null,14.1154462297597],["รวมงบลงทุน",null,null,null,0,63495200,1651574.48,6978503.58,6575102,49941594.42,null,null,null,10.99060020285],["รวมทั้งสิ้น",null,null,null,0,63899743.38,1651574.48,7320564.52,6575802,50003376.86,null,null,null,11.4563285120974],[null,null,null,null,null,null,null,null,null,null,null,null,null,null,"  "],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี"],["โทร.  055-428285","Fax.  055-428285",null,null,null,null,null,null,"#REF!","     ลงชื่อ…………………………………..................."],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,"(นางสาวดวงดาว แป้นดี)"],[null,null,null,null,null,null,null,null,null,null,"      งบ.คป.อุตรดิตถ์"],[null,null,null,null,null,null,733609.55],[null,null,null,null,null,null,917964.93]]},{"name":"เงินทุนหมุนเวียนผาจุก","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043  รหัสพื้นที่ P 5300  ขอส่งสรุปยอดการเบิกจ่าย"],["เงินทุนหมุนเวียนเพื่อการชลประทานประจำปีงบประมาณ 70"],["โครงการส่งน้ำและบำรุงรักษาผาจุก ศูนย์ต้นทุน 0700300731"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,"จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","คืนเงิน","รวมตั้งแต่ต้นปี","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["เงินทุนหมุนเวียน"],["07003",6926000," - ","ด",null,212520,null,17710,null,194810,"0700300731","P5300",null,8.33333333333333,"ค่าตอบแทนพนักงานเงินทุน ตค.69-กย.70"],["07003",6926000," - ","ด",null,10500,null,875,null,9625,"0700300731","P5300",null,8.33333333333333,"ประกันสังคม ส่วนของนายจ้าง"],["07003",6926000," - ","ด",null,null,null,null,null,0,"0700300731","P5300",null,"#DIV/0!","กองทุนเงินทดแทน"],["07003",6926000," - ","ด",null,140000,null,null,null,140000,"0700300731","P5300",null,0,"ค่าตอบแทนใช้สอยและวัสดุ"],["07003",6926000," - ","ด",null,10240,null,null,null,10240,"0700300731","P5300",null,0,"ค่าตรวจวัดคุณภาพน้ำ"],["07003",6926000," - ","ด",null,302400,null,25200,null,277200,"0700300731","P5300",null,8.33333333333333,"ค่าตอบแทนอาสาสมัคร"],["07003",6926000," - ","ด",null,46800,null,null,null,46800,"0700300731","P5300",null,0,"ค่าเช่าเครื่องถ่ายเอกสาร"],["07003",6926000," - ","ด",null,114000,null,null,null,114000,"0700300731","P5300",null,0,"เครื่องสูบน้ำแบบหอยโข่ง"],["07003",6926000," - ","ด",null,169500,null,null,null,169500,"0700300731","P5300",null,0,"จ้างเหมาพนักงานเครื่องจักรกลขนาดหนัก"],["รวม",null,null,null,0,1005960,0,43785,0,962175,null,null,null,4.35255874985089],[null,null,null,null,null,"."],[],[],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี"],["โทร.  055-428285","Fax.  055-428285",null,null,null,null,null,null,null,"     ลงชื่อ…………………………………..................."],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,"(นางสาวดวงดาว แป้นดี)"],[null,null,null,null,null,null,null,null,null,null,"      งบ.คป.อุตรดิตถ์"]]},{"name":"กันเหลื่อมปีผาจุก","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043   ขอส่งสรุปยอดการเบิกจ่าย"],["งบกลางลงทุนกันเหลื่อมปี 2568"],["โครงการส่งน้ำและบำรุงรักษาผาจุก ศูนย์ต้นทุน 0700300731"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],[],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,null,null,null,"จำนวนเงินเบิก",null,null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","งบประมาณปี 69","คืนงบประมาณ/พับ","กันเหลื่อมปียกมา ปี69(CK)","กันเหลื่อมปียกมา ปี68(PO/CX)","รวมตั้งแต่ต้นปี","เบิกสะสมยกมา","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["งบกลางลงทุน"],["070035500B9003220123",6911320,183,"ด",120000000,1120444.5,0,96209400.6,118879555.5,3792505.3,null,22670154.9,96209400.6,0,"0700300731","07003690006200000",1208,19.0698516701638,"ปรับปรุงโรงสูบน้ำด้วยไฟฟ้าบ้านเกาะ ตำบลบ้านเกาะ อำเภอเมืองอุตรดิตถ์"],[],[null,null,null,null,120000000,1120444.5,0,96209400.6,118879555.5,3792505.3,0,22670154.9,96209400.6,0,null,null,null,19.0698516701638],[],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี"],["โทร.  055-428285","Fax.  055-428285",null,null,null,null,null,null,null,"     ลงชื่อ…………………………………..................."],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,"(นางสาวดวงดาว แป้นดี)"],[null,null,null,null,null,null,null,null,null,null,"      งบ.คป.อุตรดิตถ์"]]},{"name":"ก่อสร้าง สชป. 3 ปี70","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043   ขอส่งสรุปยอดการเบิกจ่าย"],["งบลงทุน แผนงานบูรณาการบริหารจัดการทรัพยากรน้ำ งบลงทุน ที่ดินและสิ่งก่อสร้าง"],["โครงการก่อสร้างสำนักงานชลประทานที่ 3 ศูนย์ต้นทุน 0700300321"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],[],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,"จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","คืนงบประมาณ/กันเงินเหลื่อมปี","รวมตั้งแต่ต้นปี","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["งบลงทุน"],["07003540037003220153",7011320,null,"ด",null,60000000,516000,1496567.3,0,58503432.7,"0700300321"," '07003708305400000",1208,2.49427883333333,"ฝายท่ามะปลาพร้อมระบบส่งน้ำ ตำบลเด่นเหล็ก อำเภอน้ำปาด จังหวัดอุตรดิตถ์"],[],["รวม",null,null,null,0,60000000,0,1496567.3,0,58503432.7,null,null,null,2.49427883333333],[],[],[],[],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี"],["โทร.  055-428285","Fax.  055-428285",null,null,null,null,null,null,null,"     ลงชื่อ…………………………………...................",null,null,null,null," "],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,"(นางสาวดวงดาว แป้นดี)"],[null,null,null,null,null,null,null,null,null,null,"      งบ.คป.อุตรดิตถ์"]]},{"name":"ก่อสร้าง สชป.3 กันเหลื่อมปี67","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043   ขอส่งสรุปยอดการเบิกจ่าย"],["งบพัฒนาจังหวัด งบดำเนินงาน จังหวัดอุตรดิตถ์ 2569 (กันเหลื่อมปี 2568)"],["โครงการก่อสร้างสำนักงานชลประทานที่ 3 ศูนย์ต้นทุน 0700300321"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],[],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,null,null,null,"จำนวนเงินเบิก",null,null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","งบประมาณปี 68","คืนงบประมาณ/พับ","กันเหลื่อมปียกมา ปี69(CK)","กันเหลื่อมปียกมา ปี69(PO)","รวมตั้งแต่ต้นปี","เบิกสะสมยกมา","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["งบพัฒนาจังหวัด"],["70175380020003220001",6811320,null,"ด",35000000,19272.2400000021,4975247.34,null,34980727.76,34980727.76,0,34980727.76,0,0,"0700300321","70175680014500000",1208,100,"เพิ่มประสิทธิภาพการเก็บกักน้ำอ่างเก็บน้ำคลองตรอนอันเนื่องมาจากพระราชดำริ จังหวัดอุตรดิตถ์ (ระยะที่ 1) บ้านนาตารอด หมู่ 7 ตำบลน้ำไคร้ อำเภอน้ำปาด จังหวัดอุตรดิตถ์"],["70175380020003220002",6811320,null,"ด",15000000,72936.9499999993,718368.18,null,14927063.05,14927063.05,0,14927063.05,0,0,"0700300321","70175680014500000",1208,100,"ก่อสร้างระบบกระจายน้ำพร้อมอาคารประกอบบ้านโป่งแก้ว ตำบลบ้านฝาย อำเภอน้ำปาด จังหวัดอุตรดิตถ์"],["รวม",null,null,null,50000000,92209.1900000013,5693615.52,0,49907790.81,49907790.81,0,49907790.81,0,0,null,null,null,100],[],[],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี"],["โทร.  055-428285","Fax.  055-428285",null,null,null,null,null,null,null,"     ลงชื่อ…………………………………...................",null,null,null,null," "],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,"(นางสาวดวงดาว แป้นดี)"],[null,null,null,null,null,null,null,null,null,null,"      งบ.คป.อุตรดิตถ์"]]},{"name":"ก่อสร้าง 68","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043   ขอส่งสรุปยอดการเบิกจ่าย"],["งบลงทุน แผนงานบูรณาการบริหารจัดการทรัพยากรน้ำ งบลงทุน ที่ดินและสิ่งก่อสร้าง"],["โครงการก่อสร้างสำนักงานชลประทานที่ 3 ศูนย์ต้นทุน 0700300321"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],[],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,"จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","คืนงบประมาณ/กันเงินเหลื่อมปี","รวมตั้งแต่ต้นปี","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["งบลงทุน (กันเหลื่อมปี 2568)"],["07003540037003220047",6811320,null,"ด",3566400,26183600,0,26183600,0,0,"0700300321","07003688305400000",1208,100,"ระบบส่งน้ำพร้อมอาคารประกอบ อ่างเก็บน้ำคลองตรอน อันเนื่องมาจากพระราชดำริ ตำบลน้ำไคร้ อำเภอน้ำปาด จังหวัดอุตรดิตถ์"],["07003540037003220069",6811320,null,"ด",5593900,19206100,0,19206100,0,0,"0700300321","07003688305400000",1208,100,"ระบบส่งน้ำพร้อมอาคารประกอบ อ่างเก็บน้ำห้วยน้ำรี อันเนื่องมาจากพระราชดำริ (ระยะที่ 1) ตำบลจริม อำเภอท่าปลา จังหวัดอุตรดิตถ์"],["รวม",null,null,null,9160300,45389700,0,45389700,0,0,null,null,null,100],[],[],[],[],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี"],["โทร.  055-428285","Fax.  055-428285",null,null,null,null,null,null,null,"     ลงชื่อ…………………………………...................",null,null,null,null," "],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,"(นางสาวดวงดาว แป้นดี)"],[null,null,null,null,null,null,null,null,null,null,"      งบ.คป.อุตรดิตถ์"]]},{"name":"ส.จักรกลที่ 2","rows":[["เรียน ฝคง. (งป.งบ.3)",null,null,null,null,null,null,null,null,null,null,null,"ฝคง.05"],["งานบัญชีการเงิน โครงการชลประทานจังหวัดอุตรดิตถ์ รหัสหน่วยเบิกจ่าย 0700300043   ขอส่งสรุปยอดการเบิกจ่าย"],["งบลงทุน แผนงานบูรณาการบริหารจัดการทรัพยากรน้ำ งบลงทุน ที่ดินและสิ่งก่อสร้าง"],["สำนักเครื่องจักรกลที่ 2 ศูนย์ต้นทุน 0700300592"],["รายงานผลการเบิกจ่าย ณ วันที่ 20 พฤศจิกายน 2569"],[],["รหัสงบประมาณ","แหล่งของเงิน","กิจกรรมย่อย","จ","เงินประจำงวด",null,"จำนวนเงินเบิก",null,"ข้อผูกพัน","คงเหลือ","หน่วยรับงบประมาณ","กิจกรรมหลัก","รหัสบัญชี","ร้อยละ"],[null,null,null,"ด","คืนงบประมาณ/กันเงินเหลื่อมปี","รวมตั้งแต่ต้นปี","เบิกงวดนี้","รวมตั้งแต่ต้นปี"],["งบลงทุน"],["070035500B9003210443",7011320,null,"ด",0,5780000,null,15946.4,396900,5367153.6,"0700300592","07003708272700000",1208,0.275889273356401,"ขุดลอกตะกอนดิน อ่างเก็บน้ำคลองตรอน อันเนื่องมาจากพระราชดำริ ตำบลน้ำไคร้ อำเภอน้ำปาด จังหวัดอุตรดิตถ์"],["070035500B9003210444",7011320,null,"ด",0,5780000,null,25070.75,396900,5357929.25,"0700300592","07003708272700000",1208,0.43375,"ขุดลอกตะกอนดิน อ่างเก็บน้ำห้วยน้ำรี อันเนื่องมาจากพระราชดำริ ตำบลจริม อำเภอท่าปลา จังหวัดอุตรดิตถ์"],[],["รวม",null,null,null,0,11560000,0,41017.15,793800,10725182.85,null,null,null,0.354819636678201],[],[],[],[],["ผู้จัดทำ   นางสาวดวงดาว  แป้นดี"],["โทร.  055-428285","Fax.  055-428285",null,null,null,null,null,null,null,"     ลงชื่อ…………………………………...................",null,null,null,null," "],["e-mail -  financial.06@gmail.com",null,null,null,null,null,null,null,null,null,"(นางสาวดวงดาว แป้นดี)"],[null,null,null,null,null,null,null,null,null,null,"      งบ.คป.อุตรดิตถ์"]]}];
+const STORAGE_KEY = 'rid_uttaradit_budget_v1';
+const AUDIT_KEY = 'rid_uttaradit_audit_v1';
+const AUTH_KEY = 'rid_uttaradit_auth_v1';
+
+let workbookData = loadData();
+let currentSheetIndex = 0;
+let editMode = false;
+let overviewMode = 'all';
+
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(initialData));
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(workbookData));
+  } catch (e) {
+    console.error('localStorage error', e);
+    if (!Cloud.enabled) showToast('บันทึกในเครื่องไม่สำเร็จ: พื้นที่เบราว์เซอร์เต็มหรือถูกบล็อก', 'error');
+  }
+  Cloud.requestPush(true); // ส่งขึ้น Firebase (เฉพาะเจ้าหน้าที่ที่ล็อกอินอยู่)
+}
+
+// ==========================================
+// เชื่อมต่อ Firebase Realtime Database (ซิงก์ข้อมูลทุกแผ่นงานขึ้นคลาวด์ ไม่ต้องผูกอีเมล)
+// ==========================================
+const FIREBASE_CONFIG = {
+  databaseURL: "https://uttfinance1-default-rtdb.asia-southeast1.firebasedatabase.app"
+};
+const CLOUD_ROOT = 'uttBudget';        // โฟลเดอร์เก็บข้อมูลในฐานข้อมูล
+const CLOUD_CHUNK_SIZE = 500000;       // ตัวอักษรต่อชิ้น
+
+function setCloudStatus(state, text) {
+  const box = document.getElementById('cloudStatus');
+  const dot = document.getElementById('cloudDot');
+  const txt = document.getElementById('cloudText');
+  if (!box) return;
+  const colors = { ok: 'bg-emerald-500', sync: 'bg-amber-400', error: 'bg-rose-500', off: 'bg-slate-400' };
+  dot.className = 'inline-block w-2 h-2 rounded-full ' + (colors[state] || colors.off);
+  txt.textContent = text;
+  box.classList.remove('hidden');
+  box.classList.add('inline-flex');
+}
+
+function splitIntoChunks(str, size) {
+  const parts = [];
+  let pos = 0;
+  while (pos < str.length) {
+    let end = Math.min(pos + size, str.length);
+    if (end < str.length) {
+      const c = str.charCodeAt(end - 1);
+      if (c >= 0xD800 && c <= 0xDBFF) end -= 1; // ไม่ตัดกลางอักขระ surrogate
+    }
+    parts.push(str.slice(pos, end));
+    pos = end;
+  }
+  return parts.length ? parts : [''];
+}
+
+const Cloud = {
+  enabled: false, db: null, root: null,
+  clientId: Math.random().toString(36).slice(2) + Date.now().toString(36),
+  lastVersion: 0, lastJson: '', hasData: null, applyCount: 0,
+  pushing: false, pushTimer: null, retryTimer: null, needsPush: false, failed: false,
+
+  init() {
+    if (!FIREBASE_CONFIG.databaseURL) { setCloudStatus('off', 'เก็บในเครื่องเท่านั้น (ยังไม่ได้ตั้งค่า Firebase)'); return; }
+    if (typeof firebase === 'undefined' || !firebase.database) { setCloudStatus('error', 'โหลด Firebase ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต'); return; }
+    try {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      this.db = firebase.database();
+      this.root = this.db.ref(CLOUD_ROOT);
+      this.enabled = true;
+      this.listen();
+    } catch (e) { this.fail(e); }
+  },
+
+  listen() {
+    setCloudStatus('sync', 'กำลังเชื่อมต่อคลาวด์...');
+    this.db.ref('.info/connected').on('value', snap => {
+      if (snap.val() !== true) setCloudStatus('off', 'ออฟไลน์ (ข้อมูลยังบันทึกในเครื่อง)');
+      else if (!this.failed) setCloudStatus('ok', 'เชื่อมต่อคลาวด์แล้ว');
+    });
+    this.root.child('manifest').on('value', snap => {
+      const m = snap.val();
+      if (!m || !m.version) {
+        this.hasData = false;
+        // คลาวด์ยังว่าง: ถ้าเจ้าหน้าที่ล็อกอินอยู่ ให้อัปโหลดข้อมูลปัจจุบันขึ้นไปเป็นชุดแรก
+        if (isAuthed()) this.requestPush(true);
+        return;
+      }
+      this.hasData = true;
+      this.failed = false;
+      if (m.clientId === this.clientId || m.version === this.lastVersion) { this.lastVersion = m.version; return; }
+      this.pull(m, 0);
+    }, err => this.fail(err));
+  },
+
+  async pull(m, attempt) {
+    try {
+      // กำลังแก้ไขข้อมูลอยู่ ให้รอก่อน ไม่ทับงานของเจ้าหน้าที่
+      if (editMode) { setTimeout(() => this.pull(m, attempt), 3000); return; }
+      setCloudStatus('sync', 'กำลังดึงข้อมูลล่าสุด...');
+      const snap = await this.root.child('chunks').child(String(m.version)).once('value');
+      const v = snap.val();
+      let arr = [];
+      if (Array.isArray(v)) arr = v;
+      else if (v) arr = Object.keys(v).sort((a, b) => a - b).map(k => v[k]);
+      if (arr.length < m.count || arr.slice(0, m.count).some(x => typeof x !== 'string')) {
+        if (attempt < 4) {
+          setTimeout(async () => {
+            try {
+              const ms = await this.root.child('manifest').once('value');
+              const nm = ms.val();
+              if (nm && nm.clientId !== this.clientId) this.pull(nm, attempt + 1);
+            } catch (e) { this.fail(e); }
+          }, 1500);
+        }
+        return;
+      }
+      const json = arr.slice(0, m.count).join('');
+      const data = JSON.parse(json);
+      if (!Array.isArray(data) || !data.length) throw new Error('invalid data');
+
+      workbookData = data;
+      if (currentSheetIndex >= workbookData.length) currentSheetIndex = 0;
+      this.applyCount++;
+      this.lastVersion = m.version;
+      this.lastJson = json;
+      try { localStorage.setItem(STORAGE_KEY, json); } catch (e) { /* พื้นที่เต็ม: ข้อมูลหลักอยู่บนคลาวด์ */ }
+      renderOverview();
+      renderSheetOptions();
+      renderSheet();
+      if (window.lucide) lucide.createIcons();
+      setCloudStatus('ok', 'ซิงก์กับคลาวด์แล้ว ' + new Date().toLocaleTimeString('th-TH'));
+      if (this.applyCount > 1) showToast('อัปเดตข้อมูลล่าสุดจากคลาวด์แล้ว');
+    } catch (e) { this.fail(e); }
+  },
+
+  requestPush(immediate) {
+    if (!this.enabled || !isAuthed()) return;
+    this.needsPush = true;
+    clearTimeout(this.pushTimer);
+    this.pushTimer = setTimeout(() => this.flush(), immediate ? 0 : 800);
+  },
+
+  async flush() {
+    if (!this.needsPush) return;
+    if (this.pushing) return;
+    this.pushing = true;
+    this.needsPush = false;
+    try {
+      const json = JSON.stringify(workbookData);
+      if (json === this.lastJson) return;
+      setCloudStatus('sync', 'กำลังบันทึกขึ้นคลาวด์...');
+      const parts = splitIntoChunks(json, CLOUD_CHUNK_SIZE);
+      const version = Date.now() * 1000 + Math.floor(Math.random() * 1000);
+      const updates = {};
+      parts.forEach((part, i) => { updates['chunks/' + version + '/' + i] = part; });
+      updates['manifest'] = { version: version, count: parts.length, clientId: this.clientId, updatedAt: firebase.database.ServerValue.TIMESTAMP };
+      if (this.lastVersion) updates['chunks/' + this.lastVersion] = null; // ลบเวอร์ชันเก่าในคำสั่งเดียวกัน
+      await this.root.update(updates); // atomic: สำเร็จพร้อมกันหรือไม่สำเร็จพร้อมกัน
+      this.lastVersion = version;
+      this.lastJson = json;
+      this.hasData = true;
+      this.failed = false;
+      setCloudStatus('ok', 'บันทึกขึ้นคลาวด์แล้ว ' + new Date().toLocaleTimeString('th-TH'));
+    } catch (e) {
+      this.needsPush = true;
+      this.fail(e);
+    } finally {
+      this.pushing = false;
+      if (this.needsPush && !this.failed) this.pushTimer = setTimeout(() => this.flush(), 300);
+    }
+  },
+
+  // เมื่อเจ้าหน้าที่ล็อกอิน: ถ้าคลาวด์ยังว่าง ให้อัปโหลดข้อมูลปัจจุบันขึ้นไปทันที
+  onAdminLogin() {
+    if (this.enabled && this.hasData === false) { this.failed = false; this.requestPush(true); }
+  },
+
+  fail(e) {
+    console.error('Firebase error:', e);
+    this.failed = true;
+    const code = String((e && (e.code || e.message)) || '').toLowerCase();
+    let msg = 'เชื่อมต่อคลาวด์ไม่สำเร็จ';
+    if (code.includes('permission')) msg = 'Firebase ไม่อนุญาต: ตั้ง Rules ให้ uttBudget เป็น read/write = true';
+    else if (code.includes('network') || code.includes('unavailable')) msg = 'ต่อ Firebase ไม่ได้ (ข้อมูลยังบันทึกในเครื่อง)';
+    setCloudStatus('error', msg);
+    showToast(msg, 'error');
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => { this.failed = false; if (this.needsPush) this.flush(); }, 15000);
+  }
+};
+
+function isAuthed() {
+  return sessionStorage.getItem(AUTH_KEY) === 'admin';
+}
+
+function num(v) {
+  if (v === null || v === undefined || v === '' || String(v).startsWith('#')) return 0;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  const parsed = Number(String(v).replace(/,/g, '').trim());
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function money(v) {
+  return num(v).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function compactMoney(v) {
+  const n = num(v);
+  if (n >= 1000000) return (n / 1000000).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ล้าน';
+  return money(n);
+}
+
+function pct(v) {
+  if (String(v).startsWith('#')) return '0.00%';
+  return num(v).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+}
+
+function esc(v) {
+  if (v === null || v === undefined) return '';
+  return String(v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function isNumericText(v) {
+  if (typeof v === 'number') return true;
+  if (typeof v !== 'string') return false;
+  const s = v.trim();
+  if (!s || /^0\d{4,}/.test(s)) return false;
+  return /^-?[\d,]+(\.\d+)?$/.test(s);
+}
+
+function formatCell(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') {
+    if (Number.isInteger(v) && Math.abs(v) < 1000) return String(v);
+    return v.toLocaleString('th-TH', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
+  }
+  return String(v);
+}
+
+// ฟังก์ชันแจ้งเตือน Toast ละมุนตา (ไม่ใช้ alert())
+let toastTimer = null;
+function showToast(msg, type = 'success') {
+  const box = document.getElementById('toastBox');
+  if (!box) return;
+  const icon = type === 'error' ? 'alert-circle' : 'check-circle-2';
+  const bg = type === 'error' ? 'bg-rose-800' : 'bg-rid-deep';
+  box.className = `fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl ${bg} text-white text-sm font-medium shadow-xl transition-all duration-300 translate-y-0 opacity-100`;
+  box.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 text-amber-300 shrink-0"></i><span>${esc(msg)}</span>`;
+  if (window.lucide) lucide.createIcons({ nodes: [box] });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    box.classList.remove('translate-y-0', 'opacity-100');
+    box.classList.add('translate-y-6', 'opacity-0');
+  }, 3200);
+}
+
+function getSummary70() {
+  const sheet = workbookData.find(s => s.name === 'สรุป ปี70') || workbookData[1];
+  const rows = sheet.rows || [];
+  let totalRow = null;
+  for (let i = 5; i < rows.length; i++) {
+    const label = rows[i] && rows[i][1] !== null && rows[i][1] !== undefined
+      ? String(rows[i][1]).trim()
+      : '';
+    if (label === 'รวม' || label === 'รวมทั้งสิ้น') {
+      totalRow = rows[i];
+      break;
+    }
+  }
+  if (!totalRow) {
+    totalRow = rows[24] || [null, 'รวม', 0, 0, 0, 0, 0];
+  }
+  return { sheet, rows, totalRow };
+}
+
+function setOverviewMode(mode) {
+  overviewMode = mode;
+  const btnAll = document.getElementById('btnAllRows');
+  const btnCat = document.getElementById('btnCatOnly');
+  if (mode === 'all') {
+    btnAll.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold bg-white text-rid-deep shadow-xs transition-all cursor-pointer';
+    btnCat.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] font-medium text-slate-600 hover:text-rid-deep transition-all cursor-pointer';
+  } else {
+    btnCat.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold bg-white text-rid-deep shadow-xs transition-all cursor-pointer';
+    btnAll.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] font-medium text-slate-600 hover:text-rid-deep transition-all cursor-pointer';
+  }
+  renderOverview();
+}
+
+// ส่งออก PDF จากหน้าเว็บจริง โดยรักษาสี พื้นหลัง ตาราง และกราฟไว้
+async function downloadFullPDF(btn) {
+  const originalHTML = btn.innerHTML;
+  const originalDisabled = btn.disabled;
+  const root = document.body;
+  const hiddenStates = [];
+  const elementStates = [];
+  let printStyle = null;
+
+  btn.disabled = true;
+  btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>กำลังสร้างไฟล์ PDF...</span>';
+  if (window.lucide) lucide.createIcons({ nodes: [btn] });
+
+  try {
+    // ซ่อนเฉพาะปุ่มและส่วนควบคุม ไม่ซ่อนข้อมูลรายงาน
+    document.querySelectorAll('.no-print, nav, #editToolbar, #loginOverlay, #toastBox')
+      .forEach(el => {
+        hiddenStates.push({ el, display: el.style.display });
+        el.style.display = 'none';
+      });
+
+    // วัดความกว้างจริงของตารางก่อนส่งออก เพื่อไม่บีบคอลัมน์ให้แคบลง
+    const tableWidths = [...document.querySelectorAll('.data-table')]
+      .map(table => Math.max(table.scrollWidth, table.offsetWidth, table.getBoundingClientRect().width));
+    const contentWidth = Math.ceil(Math.max(
+      document.documentElement.clientWidth,
+      document.documentElement.scrollWidth,
+      root.scrollWidth,
+      ...tableWidths,
+      1200
+    ));
+
+    // เก็บค่าเดิมก่อนเปลี่ยนรูปแบบเฉพาะระหว่างสร้าง PDF
+    [root, ...document.querySelectorAll('main, .table-wrap, .data-table, .glass-card')].forEach(el => {
+      elementStates.push({
+        el,
+        width: el.style.width,
+        maxWidth: el.style.maxWidth,
+        minWidth: el.style.minWidth,
+        maxHeight: el.style.maxHeight,
+        height: el.style.height,
+        overflow: el.style.overflow,
+        overflowX: el.style.overflowX,
+        overflowY: el.style.overflowY
+      });
+    });
+
+    root.style.width = contentWidth + 'px';
+    root.style.maxWidth = 'none';
+
+    document.querySelectorAll('.table-wrap').forEach(el => {
+      el.style.maxHeight = 'none';
+      el.style.height = 'auto';
+      el.style.overflow = 'visible';
+      el.style.width = 'max-content';
+      el.style.maxWidth = 'none';
+    });
+
+    document.querySelectorAll('.data-table').forEach(table => {
+      table.style.width = 'max-content';
+      table.style.minWidth = '100%';
+      table.style.maxWidth = 'none';
+      table.style.tableLayout = 'auto';
+    });
+
+    printStyle = document.createElement('style');
+    printStyle.id = 'pdf-export-style';
+    printStyle.textContent = `
+      *, *::before, *::after {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        box-sizing: border-box !important;
+      }
+      html, body {
+        width: ${contentWidth}px !important;
+        min-width: ${contentWidth}px !important;
+        max-width: none !important;
+        overflow: visible !important;
+        background: #f4f8f6 !important;
+      }
+      body { display: block !important; }
+      header, main, footer { max-width: none !important; }
+      .glass-card {
+        background: #fff !important;
+        backdrop-filter: none !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      .table-wrap {
+        width: max-content !important;
+        max-width: none !important;
+        max-height: none !important;
+        height: auto !important;
+        overflow: visible !important;
+        border-radius: 0 !important;
+      }
+      .data-table {
+        width: max-content !important;
+        min-width: 100% !important;
+        max-width: none !important;
+        table-layout: auto !important;
+        border-collapse: collapse !important;
+        font-size: 12px !important;
+      }
+      .data-table th, .data-table td {
+        min-width: 105px !important;
+        max-width: 420px !important;
+        padding: 8px 10px !important;
+        white-space: pre-wrap !important;
+        overflow-wrap: anywhere !important;
+        word-break: normal !important;
+        line-height: 1.45 !important;
+        vertical-align: top !important;
+        position: static !important;
+      }
+      .data-table th {
+        background: #e1efe8 !important;
+        color: #0b3d33 !important;
+        white-space: normal !important;
+      }
+      .data-table td.text-right {
+        min-width: 125px !important;
+        white-space: nowrap !important;
+        overflow-wrap: normal !important;
+      }
+      #sheetTable th:first-child, #sheetTable td:first-child {
+        position: static !important;
+      }
+      .data-table thead { display: table-header-group !important; }
+      .data-table tr, .data-table td, .data-table th {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      .data-table tbody tr:nth-child(even) td { background: #fafdfc !important; }
+      tr.cat-row td { background: #eef7f3 !important; }
+      tr.total-row td, tfoot tr td, tfoot tr th {
+        background: #c8e7d9 !important;
+        color: #06251f !important;
+      }
+      tfoot { position: static !important; }
+      .no-print, nav, #editToolbar, #loginOverlay, #toastBox { display: none !important; }
+      img, svg { max-width: 100%; }
+    `;
+    document.head.appendChild(printStyle);
+
+    if (typeof html2pdf === 'undefined') {
+      showToast('ไม่พบเครื่องมือสร้าง PDF กรุณาใช้คำสั่งพิมพ์และเลือก Save as PDF', 'error');
+      window.print();
+      return;
+    }
+
+    // กำหนดหน้ากระดาษตามความกว้างข้อมูลจริง (ไม่ย่อทั้งตารางลง A4)
+    // ความสูง A3 ช่วยให้อ่านง่าย และให้ระบบแบ่งหน้าในแนวตั้ง
+    const pageWidthMm = Math.max(420, Math.ceil(contentWidth * 25.4 / 96 + 18));
+    const options = {
+      margin: [8, 9, 10, 9],
+      filename: 'รายงานผลเบิกจ่าย_โครงการชลประทานอุตรดิตถ์.pdf',
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: {
+        scale: 1.35,
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: '#f4f8f6',
+        scrollX: 0,
+        scrollY: 0,
+        windowWidth: contentWidth,
+        logging: false
+      },
+      jsPDF: {
+        unit: 'mm',
+        format: [pageWidthMm, 297],
+        orientation: 'landscape',
+        compress: true
+      },
+      pagebreak: {
+        mode: ['css', 'legacy'],
+        avoid: ['tr', '.data-table tr']
+      }
+    };
+
+    await html2pdf().set(options).from(root).save();
+    showToast('บันทึก PDF สำเร็จ ข้อมูลไม่ถูกบีบคอลัมน์แล้ว');
+  } catch (error) {
+    console.error('PDF export error:', error);
+    showToast('สร้าง PDF อัตโนมัติไม่สำเร็จ กรุณาเลือกบันทึกเป็น PDF ในหน้าพิมพ์', 'error');
+    window.print();
+  } finally {
+    if (printStyle) printStyle.remove();
+    hiddenStates.forEach(({ el, display }) => { el.style.display = display; });
+    elementStates.forEach(state => {
+      Object.entries(state).forEach(([key, value]) => {
+        if (key !== 'el') state.el.style[key] = value;
+      });
+    });
+    btn.disabled = originalDisabled;
+    btn.innerHTML = originalHTML;
+    if (window.lucide) lucide.createIcons({ nodes: [btn] });
+  }
+}
+
+function switchToWorkbook() {
+  const btn = document.querySelector('nav button[data-view="workbook"]');
+  if (btn) btn.click();
+}
+
+function renderOverview() {
+  const { sheet, rows, totalRow } = getSummary70();
+  if (rows[2] && rows[2][0]) {
+    document.getElementById('reportDate').innerHTML = `
+      <span class="relative flex h-2.5 w-2.5">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+      </span>
+      <span>ข้อมูลจากรายงาน ${esc(String(rows[2][0]).replace('รายงานผลการเบิกจ่าย ', ''))}</span>
+    `;
+  }
+
+  const alloc = num(totalRow[2]);
+  const commit = num(totalRow[3]);
+  const paid = num(totalRow[4]);
+  const paidPct = alloc ? (paid / alloc) * 100 : num(totalRow[5]);
+  const commitPct = alloc ? (commit / alloc) * 100 : 0;
+  const usedTotal = paid + commit;
+  const usedPct = alloc ? (usedTotal / alloc) * 100 : 0;
+  const remain = num(totalRow[6]);
+  const remainPct = alloc ? (remain / alloc) * 100 : 0;
+
+  // 1. การ์ด KPI หลัก 4 ใบ (ดีไซน์ Soft Glassmorphism + ไอคอนธีมการเงิน เหรียญ & ธนบัตร)
+  const kpis = [
+    {
+      label: 'เงินจัดสรรรวม ปี 2570',
+      compact: compactMoney(alloc) + ' บ.',
+      value: money(alloc) + ' บาท',
+      sub: 'งบประมาณทั้งหมด (ไม่รวมเงินฝากคลัง)',
+      pct: 100,
+      icon: 'banknote',
+      iconBg: 'bg-emerald-100/90 text-rid-emerald',
+      barGrad: 'from-rid-emerald to-teal-500',
+      borderAccent: 'border-t-4 border-t-rid-emerald',
+    },
+    {
+      label: 'ผลเบิกจ่ายแล้ว',
+      compact: compactMoney(paid) + ' บ.',
+      value: money(paid) + ' บาท',
+      sub: `คิดเป็น ${pct(paidPct)} ของเงินจัดสรร`,
+      pct: paidPct,
+      icon: 'badge-dollar-sign',
+      iconBg: 'bg-teal-100/90 text-teal-700',
+      barGrad: 'from-emerald-500 to-teal-400',
+      borderAccent: 'border-t-4 border-t-emerald-500',
+    },
+    {
+      label: 'ยอดผูกพัน (PO)',
+      compact: compactMoney(commit) + ' บ.',
+      value: money(commit) + ' บาท',
+      sub: `คิดเป็น ${pct(commitPct)} ของเงินจัดสรร`,
+      pct: commitPct,
+      icon: 'hand-coins',
+      iconBg: 'bg-amber-100/90 text-amber-700',
+      barGrad: 'from-amber-500 to-yellow-400',
+      borderAccent: 'border-t-4 border-t-amber-500',
+    },
+    {
+      label: 'งบประมาณคงเหลือ',
+      compact: compactMoney(remain) + ' บ.',
+      value: money(remain) + ' บาท',
+      sub: `คิดเป็น ${pct(remainPct)} รอดำเนินการ`,
+      pct: remainPct,
+      icon: 'coins',
+      iconBg: 'bg-sky-100/90 text-sky-700',
+      barGrad: 'from-sky-500 to-cyan-400',
+      borderAccent: 'border-t-4 border-t-sky-500',
+    },
+  ];
+
+  document.getElementById('metrics').innerHTML = kpis.map(m => `
+    <div class="glass-card ${m.borderAccent} rounded-3xl p-5 sm:p-6 shadow-soft hover:shadow-soft-lg transition-all duration-300 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between gap-3 mb-2.5">
+          <span class="text-xs sm:text-[13.5px] font-medium text-slate-600">${m.label}</span>
+          <span class="w-10 h-10 rounded-2xl ${m.iconBg} flex items-center justify-center shrink-0">
+            <i data-lucide="${m.icon}" class="w-5 h-5"></i>
+          </span>
+        </div>
+        <div class="text-xl sm:text-2xl font-bold text-rid-deep tabular-nums tracking-tight my-0.5">
+          ${m.value}
+        </div>
+        <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rid-mist text-[11px] font-semibold text-rid-emerald tabular-nums mt-1">
+          ≈ ${m.compact}
+        </div>
+        <div class="text-xs text-slate-500 mt-1.5">${m.sub}</div>
+      </div>
+      <div class="mt-4 pt-3 border-t border-slate-100">
+        <div class="flex justify-between text-[11px] font-medium text-slate-400 mb-1.5">
+          <span>สัดส่วน</span>
+          <span class="text-slate-600 tabular-nums">${pct(m.pct)}</span>
+        </div>
+        <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full rounded-full bg-gradient-to-r ${m.barGrad} transition-all duration-500" style="width:${Math.min(100, Math.max(2, m.pct))}%"></div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  // 2. แถบสรุปไฮไลต์ 3 ใบ
+  let treasuryRow = rows[26] || [];
+  for (let i = 20; i < rows.length; i++) {
+    if (rows[i] && String(rows[i][1] || '').includes('เงินฝากกองคลัง')) {
+      treasuryRow = rows[i];
+      break;
+    }
+  }
+  const carryoverSheet = workbookData.find(s => s.name === 'สรุป ปี69 (กันเหลื่อมปี)');
+  const coProv = carryoverSheet ? carryoverSheet.rows[5] : [];
+  const coInvest = carryoverSheet ? carryoverSheet.rows[7] : [];
+  const coTotalPaid70 = num(coProv[6]) + num(coInvest[6]);
+  const coTotalRemain = num(coProv[10]) + num(coInvest[10]);
+
+  document.getElementById('highlights').innerHTML = `
+    <div class="glass-card rounded-2xl p-4 sm:p-5 shadow-soft flex items-center gap-4 border-l-4 border-l-emerald-500">
+      <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-rid-emerald flex items-center justify-center shrink-0">
+        <i data-lucide="banknote" class="w-6 h-6"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-xs text-slate-500 font-medium">ผลการใช้จ่าย + ผูกพันรวม</div>
+        <div class="text-base sm:text-lg font-bold text-rid-deep tabular-nums truncate mt-0.5">${money(usedTotal)} บาท (${pct(usedPct)})</div>
+        <div class="text-xs text-slate-500 mt-0.5">เบิกจ่าย ${money(paid)} + ผูกพัน ${money(commit)}</div>
+      </div>
+    </div>
+
+    <div class="glass-card rounded-2xl p-4 sm:p-5 shadow-soft flex items-center gap-4 border-l-4 border-l-amber-500">
+      <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+        <i data-lucide="coins" class="w-6 h-6"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-xs text-slate-500 font-medium">เงินฝากกองคลัง (เงินนอกงบประมาณ)</div>
+        <div class="text-base sm:text-lg font-bold text-rid-deep tabular-nums truncate mt-0.5">${money(treasuryRow[2])} บาท</div>
+        <div class="text-xs text-slate-500 mt-0.5">เบิกจ่ายแล้ว ${money(treasuryRow[4])} บาท (${pct(treasuryRow[5])})</div>
+      </div>
+    </div>
+
+    <div class="glass-card rounded-2xl p-4 sm:p-5 shadow-soft flex items-center gap-4 border-l-4 border-l-teal-600">
+      <div class="w-12 h-12 rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
+        <i data-lucide="circle-dollar-sign" class="w-6 h-6"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-xs text-slate-500 font-medium">งบกันเหลื่อมปี 2569 (เบิกจ่ายในปี 70)</div>
+        <div class="text-base sm:text-lg font-bold text-rid-deep tabular-nums truncate mt-0.5">${money(coTotalPaid70)} บาท</div>
+        <div class="text-xs text-slate-500 mt-0.5">คงเหลือกันเหลื่อมปี ${money(coTotalRemain)} บาท</div>
+      </div>
+    </div>
+  `;
+
+  // 3. กราฟแท่งซ้อนแยกตามหมวดงบประมาณ
+  const categories = rows.slice(5, 33).filter(r =>
+    r && r[1] && String(r[1]).trim() !== 'รวม' && r[0] !== null && r[0] !== ''
+  );
+
+  document.getElementById('categoryChart').innerHTML = categories.map(c => {
+    const a = num(c[2]);
+    const cm = num(c[3]);
+    const pd = num(c[4]);
+    const rm = num(c[6]);
+    const pPaid = a > 0 ? (pd / a) * 100 : 0;
+    const pCommit = a > 0 ? (cm / a) * 100 : 0;
+    const pRemain = a > 0 ? Math.max(0, 100 - pPaid - pCommit) : 100;
+
+    return `
+      <div class="p-3.5 sm:p-4 rounded-2xl bg-rid-mist/80 border border-emerald-900/10 hover:bg-white transition-colors">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="text-sm font-semibold text-rid-deep flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-rid-emerald text-white text-xs font-bold flex items-center justify-center shrink-0">${esc(c[0])}</span>
+            <span>${esc(c[1])}</span>
+          </div>
+          <div class="text-xs sm:text-[13px] font-semibold text-rid-emerald tabular-nums">
+            จัดสรร ${money(a)} บ. <span class="text-slate-400 font-normal">(${pct(pPaid)} เบิกจ่าย)</span>
+          </div>
+        </div>
+        <div class="h-3 rounded-full bg-slate-200/80 overflow-hidden flex">
+          <div class="bg-emerald-500 transition-all duration-500" style="width:${pPaid}%" title="เบิกจ่าย: ${money(pd)} บาท"></div>
+          <div class="bg-amber-500 transition-all duration-500" style="width:${pCommit}%" title="ผูกพัน: ${money(cm)} บาท"></div>
+          <div class="bg-slate-200 transition-all duration-500" style="width:${pRemain}%" title="คงเหลือ: ${money(rm)} บาท"></div>
+        </div>
+        <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-slate-500 mt-2 tabular-nums">
+          <span>เบิกจ่าย: <strong class="text-emerald-700">${money(pd)}</strong></span>
+          <span>ผูกพัน: <strong class="text-amber-700">${money(cm)}</strong></span>
+          <span>คงเหลือ: <strong class="text-slate-700">${money(rm)}</strong></span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // 4. กราฟโดนัท + สัดส่วนรายหน่วยงาน
+  const r = 46;
+  const circ = 2 * Math.PI * r;
+  const lenPaid = (paidPct / 100) * circ;
+  const lenCommit = (commitPct / 100) * circ;
+  const lenRemain = Math.max(0, circ - lenPaid - lenCommit);
+
+  const agencyMap = new Map();
+  rows.slice(6, 24).forEach(row => {
+    if (!row || !row[1]) return;
+    if (row[0] !== null && row[0] !== '') return;
+    const name = String(row[1]).trim();
+    if (!name || name === 'รวม') return;
+    const cur = agencyMap.get(name) || { alloc: 0, paid: 0, commit: 0 };
+    cur.alloc += num(row[2]);
+    cur.commit += num(row[3]);
+    cur.paid += num(row[4]);
+    agencyMap.set(name, cur);
+  });
+  const agencies = Array.from(agencyMap.entries()).sort((a, b) => b[1].alloc - a[1].alloc);
+  const maxAgencyAlloc = agencies.length ? Math.max(...agencies.map(x => x[1].alloc), 1) : 1;
+
+  document.getElementById('donutAndAgencies').innerHTML = `
+    <div class="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl bg-rid-mist/80 border border-emerald-900/10 mb-5">
+      <svg width="124" height="124" viewBox="0 0 120 120" class="shrink-0">
+        <circle cx="60" cy="60" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="13"/>
+        <circle cx="60" cy="60" r="${r}" fill="none" stroke="#10b981" stroke-width="13"
+          stroke-dasharray="${lenPaid} ${circ}" stroke-dashoffset="0" transform="rotate(-90 60 60)"/>
+        <circle cx="60" cy="60" r="${r}" fill="none" stroke="#f59e0b" stroke-width="13"
+          stroke-dasharray="${lenCommit} ${circ}" stroke-dashoffset="${-lenPaid}" transform="rotate(-90 60 60)"/>
+        <circle cx="60" cy="60" r="${r}" fill="none" stroke="#cbd5e1" stroke-width="13"
+          stroke-dasharray="${lenRemain} ${circ}" stroke-dashoffset="${-(lenPaid + lenCommit)}" transform="rotate(-90 60 60)"/>
+        <text x="60" y="57" text-anchor="middle" font-size="14.5" font-weight="700" fill="#072a24">${pct(usedPct)}</text>
+        <text x="60" y="72" text-anchor="middle" font-size="9.5" fill="#64748b">ใช้จ่าย+ผูกพัน</text>
+      </svg>
+
+      <div class="w-full space-y-2 text-xs sm:text-[13px]">
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex items-center gap-2 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>เบิกจ่ายแล้ว</span>
+          <strong class="text-rid-deep tabular-nums">${pct(paidPct)}</strong>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex items-center gap-2 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>ผูกพัน (PO)</span>
+          <strong class="text-rid-deep tabular-nums">${pct(commitPct)}</strong>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex items-center gap-2 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>คงเหลือ</span>
+          <strong class="text-rid-deep tabular-nums">${pct(remainPct)}</strong>
+        </div>
+        <div class="pt-2 border-t border-emerald-900/10 flex items-center justify-between gap-2">
+          <span class="text-slate-500 font-medium">ยอดรวมจัดสรร</span>
+          <strong class="text-rid-emerald tabular-nums">${money(alloc)} บ.</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-3">
+      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">งบจัดสรรรายหน่วยงานรับงบประมาณ</div>
+      ${agencies.map(([name, d]) => {
+        const w = (d.alloc / maxAgencyAlloc) * 100;
+        const pAg = d.alloc > 0 ? (d.paid / d.alloc) * 100 : 0;
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-2 text-xs sm:text-[13px]">
+              <span class="font-medium text-slate-700 truncate">${esc(name)}</span>
+              <span class="font-semibold text-rid-deep tabular-nums shrink-0">${money(d.alloc)} บ. <span class="text-slate-400 font-normal">(${pct(pAg)})</span></span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r from-rid-emerald to-teal-400" style="width:${Math.max(2, w)}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  // 5. แถบสรุปยอดรวม (Grand Total Banner) เหนือตารางสรุป + ตารางสรุปผลการเบิกจ่าย
+  const validRows = rows.slice(5, 33).filter(r => r && r.some(x => x !== null && x !== ''));
+  const totalSummaryRow = validRows.find(r => {
+    const lbl = String(r[1] || '').trim();
+    return lbl === 'รวม' || lbl === 'รวมทั้งสิ้น';
+  }) || totalRow;
+
+  const totAlloc = num(totalSummaryRow[2]);
+  const totCommit = num(totalSummaryRow[3]);
+  const totPaid = num(totalSummaryRow[4]);
+  const totPct = totAlloc ? (totPaid / totAlloc) * 100 : num(totalSummaryRow[5]);
+  const totRemain = num(totalSummaryRow[6]);
+
+  let bodyRows = validRows.filter(r => {
+    const lbl = String(r[1] || '').trim();
+    return lbl !== 'รวม' && lbl !== 'รวมทั้งสิ้น';
+  });
+
+  if (overviewMode === 'cat') {
+    bodyRows = bodyRows.filter(r => r[0] !== null && r[0] !== '');
+  }
+
+  let html = `
+    <div class="p-4 bg-gradient-to-r from-[#e3f4ec] via-[#eef8f3] to-[#fbf8ef] border-b border-emerald-800/15 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-xl bg-rid-emerald text-white flex items-center justify-center shadow-xs shrink-0">
+          <i data-lucide="sigma" class="w-4 h-4"></i>
+        </span>
+        <div>
+          <div class="text-xs sm:text-sm font-bold text-rid-deep">ยอดรวมงบประมาณประจำปี 2570 ทั้งสิ้น</div>
+          <div class="text-[11px] text-slate-500">ไม่รวมเงินนอกงบประมาณ (เงินฝากกองคลัง ${money(treasuryRow[2])} บาท)</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs tabular-nums">
+        <div class="px-3 py-1.5 rounded-xl bg-white border border-emerald-900/10">
+          <span class="text-slate-500">จัดสรร:</span> <strong class="text-rid-deep font-bold">${money(totAlloc)}</strong>
+        </div>
+        <div class="px-3 py-1.5 rounded-xl bg-white border border-amber-900/10">
+          <span class="text-slate-500">ผูกพัน:</span> <strong class="text-amber-700 font-bold">${money(totCommit)}</strong>
+        </div>
+        <div class="px-3 py-1.5 rounded-xl bg-white border border-emerald-900/10">
+          <span class="text-slate-500">เบิกจ่าย:</span> <strong class="text-emerald-700 font-bold">${money(totPaid)} (${pct(totPct)})</strong>
+        </div>
+        <div class="px-3 py-1.5 rounded-xl bg-white border border-sky-900/10">
+          <span class="text-slate-500">คงเหลือ:</span> <strong class="text-sky-800 font-bold">${money(totRemain)}</strong>
+        </div>
+      </div>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="w-16 text-center">ลำดับ</th>
+          <th class="min-w-[260px]">รายการงบประมาณ / หน่วยงาน</th>
+          <th class="text-right">เงินจัดสรร (บาท)</th>
+          <th class="text-right">ผูกพัน (บาท)</th>
+          <th class="text-right">ผลเบิกจ่าย (บาท)</th>
+          <th class="text-right">% เบิกจ่าย</th>
+          <th class="text-right">คงเหลือ (บาท)</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  bodyRows.forEach(r => {
+    const isCat = r[0] !== null && r[0] !== '';
+    const cls = isCat ? 'cat-row' : 'sub-row';
+    const pVal = num(r[5]);
+    let badge = '';
+
+    if (num(r[2]) > 0) {
+      if (pVal >= 50) {
+        badge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 ml-1.5">ดี</span>`;
+      } else if (pVal > 0) {
+        badge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 ml-1.5">กำลังดำเนินการ</span>`;
+      } else {
+        badge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 ml-1.5">รอเบิกจ่าย</span>`;
+      }
+    }
+
+    html += `
+      <tr class="${cls}">
+        <td class="text-center tabular-nums">${esc(r[0] ?? '')}</td>
+        <td>${esc(r[1] ?? '')}${badge}</td>
+        <td class="text-right tabular-nums font-medium">${money(r[2])}</td>
+        <td class="text-right tabular-nums">${money(r[3])}</td>
+        <td class="text-right tabular-nums font-medium text-emerald-800">${money(r[4])}</td>
+        <td class="text-right tabular-nums">${pct(r[5])}</td>
+        <td class="text-right tabular-nums">${money(r[6])}</td>
+      </tr>
+    `;
+  });
+
+  html += `
+      </tbody>
+      <tfoot>
+        <tr class="total-row">
+          <td class="text-center">Σ</td>
+          <td>รวมงบประมาณประจำปี 2570 ทั้งสิ้น <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rid-emerald text-white ml-1.5">ยอดรวมสุทธิ</span></td>
+          <td class="text-right tabular-nums">${money(totAlloc)}</td>
+          <td class="text-right tabular-nums">${money(totCommit)}</td>
+          <td class="text-right tabular-nums text-emerald-950">${money(totPaid)}</td>
+          <td class="text-right tabular-nums">${pct(totPct)}</td>
+          <td class="text-right tabular-nums">${money(totRemain)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  `;
+  document.getElementById('summaryTable').innerHTML = html;
+
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderSheetOptions() {
+  const select = document.getElementById('sheetSelect');
+  const pills = document.getElementById('sheetPills');
+  if (!select || !pills) return;
+
+  select.innerHTML = workbookData.map((s, idx) =>
+    `<option value="${idx}" ${idx === currentSheetIndex ? 'selected' : ''}>${idx + 1}. ${esc(s.name)}</option>`
+  ).join('');
+
+  pills.innerHTML = workbookData.map((s, idx) => {
+    const active = idx === currentSheetIndex;
+    const cls = active
+      ? 'bg-rid-emerald text-white shadow-xs border-rid-emerald font-semibold'
+      : 'bg-white hover:bg-rid-mint text-slate-600 hover:text-rid-deep border-emerald-900/15 font-medium';
+    return `<button type="button" onclick="selectSheet(${idx})" class="px-3.5 py-1.5 rounded-xl border text-xs whitespace-nowrap transition-all cursor-pointer ${cls}">${idx + 1}. ${esc(s.name)}</button>`;
+  }).join('');
+}
+
+function selectSheet(idx) {
+  if (editMode) syncEditsFromDOM();
+  currentSheetIndex = idx;
+  renderSheetOptions();
+  renderSheet();
+}
+
+function changeSheet() {
+  const select = document.getElementById('sheetSelect');
+  if (select) selectSheet(Number(select.value));
+}
+
+function clearSearch() {
+  const inp = document.getElementById('tableSearch');
+  if (inp) {
+    inp.value = '';
+    filterSheet();
+    inp.focus();
+  }
+}
+
+function isTotalRow(arr) {
+  if (!Array.isArray(arr)) return false;
+  return arr.some(v => {
+    if (typeof v !== 'string') return false;
+    const t = v.trim();
+    return t === 'รวม' || t === 'รวมทั้งสิ้น' || t.startsWith('รวมงบ') || t.startsWith('รวมเงิน');
+  });
+}
+
+function renderSheetTotalBanner(sheet, rows) {
+  const banner = document.getElementById('sheetTotalBanner');
+  if (!banner) return;
+
+  const totalEntries = [];
+  rows.forEach((row, idx) => {
+    if (!Array.isArray(row)) return;
+    const labelCell = row.find(v => {
+      if (typeof v !== 'string') return false;
+      const t = v.trim();
+      return t === 'รวม' || t === 'รวมทั้งสิ้น' || t.startsWith('รวมงบ') || t.startsWith('รวมเงิน');
+    });
+    if (!labelCell) return;
+
+    const nums = [];
+    row.forEach((cell, cIdx) => {
+      if (cell === null || cell === undefined || cell === '') return;
+      if (typeof cell === 'string' && (cell.startsWith('#') || /^0\d{4,}/.test(cell.trim()))) return;
+      if (isNumericText(cell)) {
+        const val = num(cell);
+        if (val !== 0) nums.push({ cIdx, val });
+      }
+    });
+
+    if (nums.length > 0) {
+      totalEntries.push({
+        rowNo: idx + 1,
+        label: labelCell.trim(),
+        nums
+      });
+    }
+  });
+
+  if (!totalEntries.length) {
+    banner.classList.add('hidden');
+    banner.innerHTML = '';
+    return;
+  }
+
+  banner.classList.remove('hidden');
+  banner.innerHTML = `
+    <div class="p-4 rounded-2xl bg-gradient-to-r from-[#e5f4ed] to-[#f4faf7] border border-emerald-700/20 shadow-xs">
+      <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-rid-deep mb-2.5">
+        <span class="w-6 h-6 rounded-lg bg-rid-emerald text-white flex items-center justify-center">
+          <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+        </span>
+        <span>สรุปยอดรวมในแผ่นงาน "${esc(sheet.name)}" (${totalEntries.length} รายการรวม)</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+        ${totalEntries.map(item => {
+          const highlights = item.nums.map(n =>
+            `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-emerald-800/15 text-xs font-semibold text-rid-deep tabular-nums">${money(n.val)} บ.</span>`
+          ).join(' ');
+          return `
+            <div class="p-2.5 rounded-xl bg-white/85 border border-emerald-900/10 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold text-rid-emerald">${esc(item.label)}</span>
+                <span class="text-[11px] text-slate-400">แถวที่ ${item.rowNo}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">${highlights}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderSheet() {
+  const sheet = workbookData[currentSheetIndex];
+  const rows = sheet.rows || [];
+  const maxCols = Math.max(1, ...rows.map(r => (r ? r.length : 0)));
+  const q = document.getElementById('tableSearch').value.trim().toLowerCase();
+  document.getElementById('clearSearchBtn').classList.toggle('hidden', !q);
+
+  renderSheetTotalBanner(sheet, rows);
+
+  let html = `<table class="data-table ${editMode ? 'editing' : ''}"><thead><tr><th class="w-14 text-center">#</th>`;
+  for (let c = 0; c < maxCols; c++) {
+    html += `<th>คอลัมน์ ${c + 1}</th>`;
+  }
+  html += '</tr></thead><tbody>';
+
+  let visible = 0;
+  rows.forEach((row, rIdx) => {
+    const arr = row || [];
+    const totalFlag = isTotalRow(arr);
+    const text = arr.map(v => v ?? '').join(' ').toLowerCase();
+    // คงแถวยอดรวมไว้เสมอแม้จะมีการพิมพ์ค้นหา เพื่อให้เห็นยอดรวมไม่หาย
+    if (q && !totalFlag && !text.includes(q)) return;
+    visible++;
+    html += `<tr class="${totalFlag ? 'total-row' : ''}"><td class="text-center tabular-nums ${totalFlag ? 'text-rid-deep font-bold' : 'text-slate-400 text-xs font-medium'}">${rIdx + 1}</td>`;
+    for (let c = 0; c < maxCols; c++) {
+      const val = arr[c] ?? '';
+      if (editMode) {
+        html += `<td><input class="cell-edit" data-r="${rIdx}" data-c="${c}" value="${esc(val)}"></td>`;
+      } else {
+        const alignClass = isNumericText(val) ? 'text-right tabular-nums' : '';
+        html += `<td class="${alignClass}">${esc(formatCell(val))}</td>`;
+      }
+    }
+    html += '</tr>';
+  });
+
+  if (visible === 0) {
+    html += `<tr><td colspan="${maxCols + 1}" class="text-center py-10 text-slate-400">ไม่พบข้อมูลที่ตรงกับคำค้นหา "${esc(q)}"</td></tr>`;
+  }
+
+  html += '</tbody></table>';
+  document.getElementById('sheetTable').innerHTML = html;
+  document.getElementById('sheetMeta').innerHTML = `
+    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rid-mint text-rid-deep font-medium">
+      <i data-lucide="file-text" class="w-3.5 h-3.5 text-rid-emerald"></i>
+      <span>แผ่นงาน: <strong>${esc(sheet.name)}</strong></span>
+    </span>
+    <span>· แสดง ${visible} จาก ${rows.length} แถว · ${maxCols} คอลัมน์</span>
+  `;
+  if (window.lucide) lucide.createIcons();
+}
+
+function filterSheet() {
+  renderSheet();
+}
+
+function syncEditsFromDOM() {
+  const inputs = document.querySelectorAll('.cell-edit');
+  if (!inputs.length) return;
+  const sheet = workbookData[currentSheetIndex];
+  inputs.forEach(inp => {
+    const r = Number(inp.dataset.r);
+    const c = Number(inp.dataset.c);
+    if (!sheet.rows[r]) sheet.rows[r] = [];
+    const raw = inp.value;
+    if (raw === '') {
+      sheet.rows[r][c] = null;
+    } else if (/^-?\d+(\.\d+)?$/.test(raw.trim())) {
+      sheet.rows[r][c] = Number(raw);
+    } else {
+      sheet.rows[r][c] = raw;
+    }
+  });
+}
+
+function toggleEdit() {
+  if (!isAuthed()) return openLogin();
+  if (editMode) syncEditsFromDOM();
+  editMode = !editMode;
+  const btn = document.getElementById('editToggle');
+  btn.innerHTML = editMode
+    ? `<i data-lucide="eye" class="w-4 h-4"></i><span>ปิดโหมดแก้ไข</span>`
+    : `<i data-lucide="edit-3" class="w-4 h-4"></i><span>เปิดโหมดแก้ไข</span>`;
+  if (window.lucide) lucide.createIcons({ nodes: [btn] });
+  renderSheet();
+}
+
+function addRow() {
+  if (!isAuthed()) return openLogin();
+  syncEditsFromDOM();
+  const sheet = workbookData[currentSheetIndex];
+  const cols = Math.max(1, ...sheet.rows.map(r => (r ? r.length : 0)));
+  sheet.rows.push(new Array(cols).fill(null));
+  editMode = true;
+  document.getElementById('editToggle').innerHTML = `<i data-lucide="eye" class="w-4 h-4"></i><span>ปิดโหมดแก้ไข</span>`;
+  renderSheet();
+  logAudit(`เพิ่มแถวใหม่ในแผ่นงาน "${sheet.name}"`);
+  showToast(`เพิ่มแถวใหม่ในแผ่นงาน "${sheet.name}" เรียบร้อย`);
+}
+
+function deleteLastRow() {
+  if (!isAuthed()) return openLogin();
+  syncEditsFromDOM();
+  const sheet = workbookData[currentSheetIndex];
+  if (sheet.rows.length > 1) {
+    sheet.rows.pop();
+    renderSheet();
+    logAudit(`ลบแถวสุดท้ายในแผ่นงาน "${sheet.name}"`);
+    showToast(`ลบแถวสุดท้ายในแผ่นงาน "${sheet.name}" แล้ว`);
+  }
+}
+
+function saveChanges() {
+  if (!isAuthed()) return openLogin();
+  syncEditsFromDOM();
+  saveData();
+  renderOverview();
+  renderSheet();
+  const msg = `บันทึกการแก้ไขเมื่อ ${new Date().toLocaleString('th-TH')}`;
+  document.getElementById('status').textContent = '✓ ' + msg;
+  logAudit(msg);
+  showToast('บันทึกข้อมูลลงเบราว์เซอร์เรียบร้อยแล้ว');
+}
+
+function exportWorkbook() {
+  syncEditsFromDOM();
+  const wb = XLSX.utils.book_new();
+  workbookData.forEach(s => {
+    const ws = XLSX.utils.aoa_to_sheet(s.rows || []);
+    XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
+  });
+  XLSX.writeFile(wb, 'รายงานผลเบิกจ่าย_โครงการชลประทานอุตรดิตถ์_อัปเดต.xlsx');
+  logAudit('ส่งออกไฟล์ Excel');
+  showToast('กำลังดาวน์โหลดไฟล์ Excel...');
+}
+
+function importWorkbook(event) {
+  if (!isAuthed()) return openLogin();
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      workbookData = wb.SheetNames.map(name => ({
+        name,
+        rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null })
+      }));
+      currentSheetIndex = 0;
+      saveData();
+      renderOverview();
+      renderSheetOptions();
+      renderSheet();
+      logAudit(`นำเข้าไฟล์ "${file.name}" (${workbookData.length} แผ่นงาน)`);
+      document.getElementById('status').textContent = `✓ นำเข้าไฟล์ "${file.name}" เรียบร้อยแล้ว`;
+      showToast(`นำเข้าไฟล์ "${file.name}" สำเร็จ`);
+    } catch (err) {
+      showToast('ไม่สามารถอ่านไฟล์ Excel ได้ กรุณาตรวจสอบรูปแบบไฟล์', 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function openLogin() {
+  const el = document.getElementById('loginOverlay');
+  el.classList.remove('hidden');
+  el.classList.add('flex');
+  setTimeout(() => document.getElementById('username').focus(), 50);
+}
+
+function closeLogin() {
+  const el = document.getElementById('loginOverlay');
+  el.classList.add('hidden');
+  el.classList.remove('flex');
+}
+
+function login(e) {
+  e.preventDefault();
+  const u = document.getElementById('username').value.trim();
+  const p = document.getElementById('password').value;
+  if (u === 'admin' && p === 'ridutt03') {
+    sessionStorage.setItem(AUTH_KEY, 'admin');
+    closeLogin();
+    updateAuthUI();
+    logAudit('เข้าสู่ระบบผู้ดูแล');
+    showToast('เข้าสู่ระบบเจ้าหน้าที่สำเร็จ');
+    Cloud.onAdminLogin();
+  } else {
+    showToast('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 'error');
+  }
+}
+
+function logout() {
+  sessionStorage.removeItem(AUTH_KEY);
+  editMode = false;
+  updateAuthUI();
+  renderSheet();
+  showToast('ออกจากระบบเรียบร้อยแล้ว');
+}
+
+function updateAuthUI() {
+  const authed = isAuthed();
+  const who = document.getElementById('who');
+  if (authed) {
+    who.textContent = 'เจ้าหน้าที่: admin';
+    who.classList.remove('hidden');
+  } else {
+    who.classList.add('hidden');
+  }
+  document.getElementById('loginBtn').classList.toggle('hidden', authed);
+  document.getElementById('logoutBtn').classList.toggle('hidden', !authed);
+  document.getElementById('editToolbar').classList.toggle('hidden', !authed);
+}
+
+function logAudit(text) {
+  const list = JSON.parse(localStorage.getItem(AUDIT_KEY) || '[]');
+  list.unshift(`${new Date().toLocaleString('th-TH')} — ${text}`);
+  localStorage.setItem(AUDIT_KEY, JSON.stringify(list.slice(0, 30)));
+  renderAudit();
+}
+
+function renderAudit() {
+  const list = JSON.parse(localStorage.getItem(AUDIT_KEY) || '[]');
+  document.getElementById('audit').innerHTML = list.length
+    ? list.map(x => `<div class="py-1 border-b border-slate-100 last:border-0">• ${esc(x)}</div>`).join('')
+    : 'ยังไม่มีประวัติ';
+}
+
+document.querySelectorAll('nav button[data-view]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button[data-view]').forEach(b => {
+      b.classList.remove('active', 'bg-rid-emerald', 'text-white', 'shadow-glow');
+      b.classList.add('text-slate-600', 'hover:text-rid-emerald', 'hover:bg-white/70');
+    });
+    btn.classList.add('active', 'bg-rid-emerald', 'text-white', 'shadow-glow');
+    btn.classList.remove('text-slate-600', 'hover:text-rid-emerald', 'hover:bg-white/70');
+
+    const view = btn.dataset.view;
+    document.getElementById('overview').classList.toggle('hidden', view !== 'overview');
+    document.getElementById('workbook').classList.toggle('hidden', view !== 'workbook');
+  });
+});
+
+renderOverview();
+renderSheetOptions();
+renderSheet();
+updateAuthUI();
+renderAudit();
+Cloud.init();
+if (window.lucide) lucide.createIcons();
+</script>
+</body>
+</html>
