@@ -734,12 +734,28 @@ let currentSheetIndex = 0;
 let editMode = false;
 let overviewMode = 'all';
 
+// แผ่นงานที่ "มีข้อมูลจริง" เท่านั้นถึงจะแสดงเป็นแท็บ (ตัดแผ่นงานว่างทิ้ง)
+function sheetHasData(s) {
+  return !!(s && Array.isArray(s.rows) && s.rows.some(r =>
+    Array.isArray(r) && r.some(c => c !== null && c !== undefined && String(c).trim() !== '')));
+}
+function normalizeWorkbook(list) {
+  return (Array.isArray(list) ? list : []).filter(sheetHasData);
+}
+function findSheet(name) {
+  const key = String(name).trim();
+  return workbookData.find(s => String(s.name).trim() === key) || null;
+}
+
 function loadData() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return JSON.parse(saved);
+    if (saved) {
+      const d = normalizeWorkbook(JSON.parse(saved));
+      if (d.length) return d;
+    }
   } catch (e) {}
-  return JSON.parse(JSON.stringify(initialData));
+  return normalizeWorkbook(JSON.parse(JSON.stringify(initialData)));
 }
 
 function saveData() {
@@ -853,7 +869,8 @@ const Cloud = {
       const data = JSON.parse(json);
       if (!Array.isArray(data) || !data.length) throw new Error('invalid data');
 
-      workbookData = data;
+      workbookData = normalizeWorkbook(data);
+      if (!workbookData.length) throw new Error('no sheets with data');
       if (currentSheetIndex >= workbookData.length) currentSheetIndex = 0;
       this.applyCount++;
       this.lastVersion = m.version;
@@ -994,7 +1011,8 @@ function showToast(msg, type = 'success') {
 }
 
 function getSummary70() {
-  const sheet = workbookData.find(s => s.name === 'สรุป ปี70') || workbookData[1];
+  const sheet = findSheet('สรุป ปี70');
+  if (!sheet) return { sheet: null, rows: [], totalRow: null };
   const rows = sheet.rows || [];
   let totalRow = null;
   for (let i = 5; i < rows.length; i++) {
@@ -1233,6 +1251,14 @@ function switchToWorkbook() {
 
 function renderOverview() {
   const { sheet, rows, totalRow } = getSummary70();
+  if (!sheet) {
+    // ไม่มีแผ่นงาน "สรุป ปี70" ในไฟล์ → ไม่แสดงส่วนสรุปภาพรวม
+    ['reportDate', 'metrics', 'highlights', 'categoryChart', 'donutAndAgencies', 'summaryTable']
+      .forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+    const m = document.getElementById('metrics');
+    if (m) m.innerHTML = '<div class="col-span-full glass-card rounded-2xl p-6 text-sm text-slate-500 text-center">ไม่พบแผ่นงาน "สรุป ปี70" ในไฟล์ที่นำเข้า จึงไม่แสดงภาพรวม — ดูข้อมูลได้ที่แท็บ "ข้อมูลตามแผ่นงาน"</div>';
+    return;
+  }
   if (rows[2] && rows[2][0]) {
     document.getElementById('reportDate').innerHTML = `
       <span class="relative flex h-2.5 w-2.5">
@@ -1338,9 +1364,9 @@ function renderOverview() {
       break;
     }
   }
-  const carryoverSheet = workbookData.find(s => s.name === 'สรุป ปี69 (กันเหลื่อมปี)');
-  const coProv = carryoverSheet ? carryoverSheet.rows[5] : [];
-  const coInvest = carryoverSheet ? carryoverSheet.rows[7] : [];
+  const carryoverSheet = findSheet('สรุป ปี69 (กันเหลื่อมปี)');
+  const coProv = (carryoverSheet && carryoverSheet.rows[5]) || [];
+  const coInvest = (carryoverSheet && carryoverSheet.rows[7]) || [];
   const coTotalPaid70 = num(coProv[6]) + num(coInvest[6]);
   const coTotalRemain = num(coProv[10]) + num(coInvest[10]);
 
@@ -1626,6 +1652,7 @@ function renderSheetOptions() {
 
 function selectSheet(idx) {
   if (editMode) syncEditsFromDOM();
+  if (!workbookData[idx]) idx = 0;
   currentSheetIndex = idx;
   renderSheetOptions();
   renderSheet();
@@ -1724,6 +1751,12 @@ function renderSheetTotalBanner(sheet, rows) {
 
 function renderSheet() {
   const sheet = workbookData[currentSheetIndex];
+  if (!sheet) {
+    document.getElementById('sheetTable').innerHTML = '<div class="p-8 text-center text-slate-500 text-sm">ไม่มีแผ่นงานให้แสดง</div>';
+    document.getElementById('sheetMeta').innerHTML = '';
+    const b = document.getElementById('sheetTotalBanner'); if (b) b.classList.add('hidden');
+    return;
+  }
   const rows = sheet.rows || [];
   const maxCols = Math.max(1, ...rows.map(r => (r ? r.length : 0)));
   const q = document.getElementById('tableSearch').value.trim().toLowerCase();
@@ -1866,10 +1899,18 @@ function importWorkbook(event) {
   reader.onload = e => {
     try {
       const wb = XLSX.read(e.target.result, { type: 'array' });
-      workbookData = wb.SheetNames.map(name => ({
-        name,
-        rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null })
-      }));
+      const meta = (wb.Workbook && wb.Workbook.Sheets) || [];
+      const imported = normalizeWorkbook(wb.SheetNames
+        .filter((name, i) => !(meta[i] && meta[i].Hidden))          // ข้ามแผ่นงานที่ซ่อนอยู่
+        .map(name => ({
+          name,
+          rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null })
+        })));                                                          // ข้ามแผ่นงานที่ไม่มีข้อมูล
+      if (!imported.length) {
+        showToast('ไฟล์นี้ไม่มีแผ่นงานที่มีข้อมูล', 'error');
+        return;
+      }
+      workbookData = imported;
       currentSheetIndex = 0;
       saveData();
       renderOverview();
