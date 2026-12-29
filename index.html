@@ -333,7 +333,7 @@ tfoot {
   .hero-header::before { background-size: 150px 107px; }
 }
 @media (prefers-reduced-motion: reduce) { .hero-pill { transition: none; } }
-body.locked > *:not(#loginOverlay):not(script):not(style):not(link) { display: none !important; }
+body.locked > *:not(#loginOverlay):not(#drop-loader):not(script):not(style):not(link) { display: none !important; }
 
 /* ===== โหมดอ่าน: ตารางจัดโครงสร้างให้อ่านง่าย ===== */
 #sheetTable > .table-wrap { border-radius: 16px; }
@@ -357,8 +357,80 @@ body.locked > *:not(#loginOverlay):not(script):not(style):not(link) { display: n
 #sheetTable .readable tr.total-row td { background: #d9ede2 !important; color: #0b3d33; font-weight: 700; border-top: 1.5px solid #b3d6c3; }
 #sheetTable .readable tr.calc td { color: #94a3b8; font-style: italic; font-size: 12.5px; }
 </style>
+<style id="finance-theme">
+/* ธีมการเงิน: เขียวธนบัตร + ทอง (ลบบล็อกนี้เพื่อกลับไปหน้าตาเดิม) */
+body{background-color:#f3f6f1;background-image:linear-gradient(rgba(14,79,60,.05) 1px,transparent 1px);background-size:100% 32px;color:#10271f}
+/* ส่วนหัว: ลายกิโยเช่แบบธนบัตร */
+body .hero-header{background:linear-gradient(115deg,#04211a 0%,#0a4535 60%,#0f6248 100%);border-top:4px solid #d6ad52}
+body .hero-header::before{background:repeating-radial-gradient(circle at 88% 50%,transparent 0 9px,rgba(232,200,120,.28) 9px 10px),repeating-radial-gradient(circle at 74% 50%,transparent 0 13px,rgba(232,200,120,.18) 13px 14px);opacity:.8;-webkit-mask-image:linear-gradient(90deg,transparent 35%,#000);mask-image:linear-gradient(90deg,transparent 35%,#000)}
+body .hero-header::after{height:5px;bottom:0;background:linear-gradient(90deg,#8c6a22,#f1d58a,#b78a32,#f1d58a,#8c6a22)}
+body .hero-logo{border-radius:50%;box-shadow:0 0 0 3px #d6ad52,0 0 0 7px rgba(214,173,82,.25),0 10px 24px -8px #000}
+body .hero-pill{background:rgba(2,24,18,.55);border-color:rgba(232,200,120,.45);border-radius:999px}
+/* เมนู */
+body nav{background:rgba(255,253,247,.94);border-bottom:1px solid #dcc98f}
+body nav [data-view].bg-rid-emerald{background:#0a4535;color:#f7e3a6;box-shadow:inset 0 0 0 1px #c9a24b}
+/* การ์ดแบบสมุดบัญชี */
+body .glass-card{background:#fff;border-color:#e3dcc3;border-radius:18px;box-shadow:inset 0 3px 0 #c9a24b,0 14px 30px -20px rgba(4,33,26,.35)}
+body main h2,body main h3{color:#0a3d2f}
+body main .tabular-nums{letter-spacing:-.01em}
+/* ตาราง */
+body .table-wrap{border-color:#d9d0ae}
+body .data-table th{background:#0a4535;color:#f7e3a6;border-bottom:2px solid #c9a24b}
+body #sheetTable .readable thead tr.sub th{background:#e9f1ea;color:#0a3d2f}
+body .data-table tbody tr:hover td{background-color:#fdf6df}
+body tr.total-row td,body tr.total-row th,body tfoot tr td,body tfoot tr th{background:#f6e7b4!important;color:#04211a!important;border-top:3px double #9c7a2c!important;border-bottom:1px solid #9c7a2c!important}
+::-webkit-scrollbar-thumb{background:#bfa764}
+</style>
 </head>
 <body class="locked min-h-screen flex flex-col selection:bg-rid-emerald selection:text-white">
+    <!-- หน้าโหลดหยดน้ำ -->
+    <div id="drop-loader" role="status" aria-label="กำลังโหลดข้อมูล">
+        <style>
+            #drop-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#0a2a49;color:#d7ecff;transition:opacity .6s ease,visibility .6s}
+            #drop-loader.done{opacity:0;visibility:hidden}
+            #drop-loader svg{width:180px;height:240px;overflow:visible}
+            #drop-loader .drop{opacity:0;animation:dl-fall 1.5s cubic-bezier(.55,0,1,.45) infinite}
+            #drop-loader .ripple{fill:none;stroke:#7cc8ff;stroke-width:2;opacity:0;transform-origin:90px 205px;animation:dl-ripple 1.5s ease-out infinite}
+            #drop-loader .r2{animation-delay:.18s}
+            #drop-loader p{margin:0;font-size:1rem;font-weight:500}
+            @keyframes dl-fall{0%{opacity:0;transform:translateY(0) scale(.2)}30%{opacity:1;transform:translateY(8px) scale(1)}70%{opacity:1;transform:translateY(135px) scale(.9,1.12)}71%,100%{opacity:0;transform:translateY(135px)}}
+            @keyframes dl-ripple{0%,68%{opacity:0;transform:scale(.1)}72%{opacity:1}100%{opacity:0;transform:scale(1)}}
+            #drop-loader .drop{transform-origin:90px 40px}
+            @media (prefers-reduced-motion:reduce){#drop-loader .drop{animation:none;opacity:1;transform:translateY(60px)}#drop-loader .ripple{animation:none}}
+            @media print{#drop-loader{display:none}}
+        </style>
+        <svg viewBox="0 0 180 240" aria-hidden="true">
+            <defs>
+                <linearGradient id="dl-water" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#bfe6ff"/><stop offset="1" stop-color="#2a8fe0"/>
+                </linearGradient>
+            </defs>
+            <g class="drop">
+                <path d="M90 14C90 14 68 46 68 63a22 22 0 0 0 44 0C112 46 90 14 90 14Z" fill="url(#dl-water)"/>
+                <path d="M78 62a12 12 0 0 0 8 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+            </g>
+            <ellipse class="ripple" cx="90" cy="205" rx="75" ry="18"/>
+            <ellipse class="ripple r2" cx="90" cy="205" rx="48" ry="11"/>
+        </svg>
+        <p>กำลังโหลดข้อมูล...</p>
+    </div>
+    <script>
+        (function () {
+            var el = document.getElementById('drop-loader');
+            var start = Date.now(), MIN = 1800, MAX = 8000, closed = false;
+            function hide() {
+                if (closed) return;
+                closed = true;
+                el.classList.add('done');
+                setTimeout(function () { el.remove(); }, 700);
+            }
+            window.addEventListener('load', function () {
+                setTimeout(hide, Math.max(0, MIN - (Date.now() - start)));
+            });
+            setTimeout(hide, MAX); // กันค้าง กรณีไฟล์ภายนอกโหลดช้า
+        })();
+    </script>
+
 
 <!-- ================= HEADER / HERO BANNER ================= -->
 <header class="hero-green-gradient hero-header relative overflow-hidden text-white shadow-soft-lg">
@@ -435,6 +507,10 @@ body.locked > *:not(#loginOverlay):not(script):not(style):not(link) { display: n
 
     <!-- ส่วนจัดการสิทธิ์เจ้าหน้าที่ -->
     <div class="flex items-center gap-2.5 shrink-0">
+      <a href="projects.html" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rid-emerald text-white text-xs sm:text-sm font-medium shadow-xs">
+        <i data-lucide="map" class="w-4 h-4"></i>
+        <span>โครงการปี 2570 / แผนที่</span>
+      </a>
       <span id="who" class="text-xs sm:text-sm font-medium text-rid-emerald bg-rid-mint px-3 py-1.5 rounded-xl border border-emerald-800/15 hidden"></span>
       <button
         id="loginBtn"
@@ -2161,5 +2237,34 @@ Cloud.init();
 applyAuthGate();
 if (window.lucide) lucide.createIcons();
 </script>
+<style id="money-motion">
+.money-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.money-layer span{position:absolute;bottom:-45px;display:flex;align-items:center;justify-content:center;font-weight:700;animation:moneyUp linear infinite}
+.money-layer .coin{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff1b8,#e0b343 55%,#9c7420);border:2px solid #f7df8f;color:#6b4a08;font-size:15px}
+.money-layer .note{width:52px;height:28px;border-radius:4px;background:#3fae7c;border:2px solid #bdf0d5;box-shadow:inset 0 0 0 3px #2b8a60;color:#eafff3;font-size:14px}
+@keyframes moneyUp{0%{transform:translate(0,0) rotate(-15deg) rotateY(0);opacity:0}15%,75%{opacity:.75}50%{transform:translate(18px,-110px) rotate(12deg) rotateY(180deg)}100%{transform:translate(-8px,-230px) rotate(-10deg) rotateY(360deg);opacity:0}}
+@media (min-width:1024px){body .hero-title{white-space:nowrap}}
+@media (prefers-reduced-motion:reduce){.money-layer{display:none}}
+@media print{.money-layer{display:none}}
+</style>
+<script id="money-motion-js">
+(function(){
+  var h=document.querySelector('.hero-header');if(!h)return;
+  var layer=document.createElement('div');layer.className='money-layer';layer.setAttribute('aria-hidden','true');
+  for(var i=0;i<18;i++){
+    var m=document.createElement('span'),t=5+Math.random()*4;
+    m.className=i%3===0?'note':'coin';m.textContent='฿';
+    m.style.left=(i*5.5+Math.random()*3)+'%';
+    m.style.animationDuration=t+'s';
+    m.style.animationDelay=(-Math.random()*t)+'s';
+    layer.appendChild(m);
+  }
+  h.appendChild(layer);
+})();
+</script>
+<style id="money-lineart">
+body .hero-header::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27520%27%20height%3D%27180%27%20viewBox%3D%270%200%20520%20180%27%20fill%3D%27none%27%20stroke%3D%27%23f1d58a%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M15%2020v70h125M28%2090V68h14v22M52%2090V54h14v36M76%2090V62h14v28M100%2090V40h14v50M24%2056l30-24%2026%2012%2046-30M112%2014h14v14%27/%3E%3Ccircle%20cx%3D%27185%27%20cy%3D%2745%27%20r%3D%2727%27/%3E%3Ccircle%20cx%3D%27185%27%20cy%3D%2745%27%20r%3D%2720%27/%3E%3Cpath%20d%3D%27M178%2033h9a5.5%205.5%200%20010%2012h-9zM178%2045h10a6%206%200%20010%2012h-10zM184%2028v34%27/%3E%3Crect%20x%3D%27235%27%20y%3D%2722%27%20width%3D%2795%27%20height%3D%2750%27%20rx%3D%276%27/%3E%3Ccircle%20cx%3D%27282%27%20cy%3D%2747%27%20r%3D%2713%27/%3E%3Cpath%20d%3D%27M245%2032h10M310%2062h10%27/%3E%3Ccircle%20cx%3D%27385%27%20cy%3D%2755%27%20r%3D%2732%27/%3E%3Cpath%20d%3D%27M385%2023v32h32M385%2055l-22%2023%27/%3E%3Crect%20x%3D%27450%27%20y%3D%2718%27%20width%3D%2748%27%20height%3D%2768%27%20rx%3D%276%27/%3E%3Cpath%20d%3D%27M458%2026h32v14h-32zM460%2052h2M473%2052h2M486%2052h2M460%2064h2M473%2064h2M486%2064h2M460%2076h2M473%2076h2M486%2076h2%27/%3E%3Cellipse%20cx%3D%2755%27%20cy%3D%27128%27%20rx%3D%2725%27%20ry%3D%278%27/%3E%3Cpath%20d%3D%27M30%20128v30c0%2011%2050%2011%2050%200v-30M30%20138c0%2011%2050%2011%2050%200M30%20148c0%2011%2050%2011%2050%200%27/%3E%3Cpath%20d%3D%27M125%20125h80a6%206%200%20016%206v34a6%206%200%2001-6%206h-80a6%206%200%2001-6-6v-40a8%208%200%20018-8h68v10M211%20140h-22a8%208%200%20000%2016h22%27/%3E%3Cpath%20d%3D%27M250%20170l35-30%2025%2012%2040-42%2030%2018%2045-32M410%2096h16v16M250%20175h190%27/%3E%3Cpath%20d%3D%27M455%20112h35v58l-6-5-6%205-6-5-6%205-5-5-6%205zM463%20126h19M463%20138h19M463%20150h12%27/%3E%3C/svg%3E") right center/520px 180px repeat-x;opacity:.3;-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.3),#000 60%);mask-image:linear-gradient(90deg,rgba(0,0,0,.3),#000 60%)}
+@media (max-width:640px){body .hero-header::before{background-size:360px 125px;opacity:.2}}
+</style>
 </body>
 </html>
